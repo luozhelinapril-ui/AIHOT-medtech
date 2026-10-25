@@ -1,0 +1,26 @@
+{
+  "$comment": "入选门槛与日报规格。门槛起点沿用 AIHOT；运行一周后用反馈校准（D-009：暂不自动调整）。所有时间为北京时间。",
+  "version": "0.1",
+  "timezone": "Asia/Shanghai",
+  "edition": {
+    "publishAt": "08:30",
+    "windowEnd": "08:00",
+    "windowHours": 24,
+    "checkEveryMinutes": 30
+  },
+  "thresholds": { "T1": 60, "T1_5": 65, "T2": 76 },
+  "writeFloor": 50,
+  "report": {
+    "headline": 1,
+    "bodyMin": 8,
+    "bodyMax": 12,
+    "maxPerSourceInBody": 2,
+    "flashMax": 10,
+    "repeatWindowDays": 7,
+    "sections": ["regulatory", "product_business", "clinical_trial", "research"]
+  },
+  "budget": {
+    "maxLlmCallsPerDay": 1500,
+    "maxCostPerDayCny": 10
+  }
+}

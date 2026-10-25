@@ -1,0 +1,6 @@
+node_modules/
+.env
+.cache/
+ops/logs/
+.architecture-review/
+.DS_Store

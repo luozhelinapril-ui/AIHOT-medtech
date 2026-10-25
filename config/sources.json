@@ -1,0 +1,150 @@
+{
+  "$comment": "v0.1 信源：沿用 Tech Radar 正在运行的一组（D-006），不新增。媒体整条 feed 全收、由模型预筛；PubMed / CT.gov 用查询 + 每日上限（D-007）。status: active=参与采集；probe=P1 先验证可达性和解析方式。",
+  "version": "0.1",
+  "sources": [
+    {
+      "id": "ctgov",
+      "name": "ClinicalTrials.gov",
+      "kind": "ctgov",
+      "sourceType": "clinical_trial_registry",
+      "tier": "T1",
+      "status": "active",
+      "dailyCap": 80,
+      "config": {
+        "apiBase": "https://clinicaltrials.gov/api/v2/studies",
+        "interventionTypes": [
+          "DEVICE"
+        ],
+        "streams": [
+          "new_registration",
+          "status_change",
+          "results_posted"
+        ],
+        "sponsorRule": "leadSponsor.class 或任一 collaborator.class = INDUSTRY → 企业发起/参与；OTHER 但名称像公司 → 交给模型判断（prompts/ctgov-sponsor.md）",
+        "boostSignals": [
+          "isFdaRegulatedDevice",
+          "first-in-human",
+          "pivotal",
+          "IDE"
+        ],
+        "note": "2026-10-25 实测：filter.advanced 语法与 LeadSponsorClass 字段可用。约 2 天窗口内：器械干预新注册 21 条、其中企业主发起 3 条；最近更新 140 条（多为无关紧要的修订）→ 状态变化须与本地保存的上次状态比对，只报告招募开始/完成/终止/结果发布等实质变化"
+      }
+    },
+    {
+      "id": "pubmed",
+      "name": "PubMed",
+      "kind": "pubmed",
+      "sourceType": "academic",
+      "tier": "T1",
+      "status": "active",
+      "dailyCap": 40,
+      "config": {
+        "queryVersion": "v0.1-draft",
+        "query": "(surgery[tiab] OR surgical[tiab] OR operative[tiab] OR intraoperative[tiab] OR \"Surgical Procedures, Operative\"[MeSH]) AND (device*[tiab] OR robot*[tiab] OR navigation[tiab] OR implant*[tiab] OR \"image-guided\"[tiab] OR ablation[tiab] OR stapl*[tiab] OR laparoscop*[tiab] OR endoscop*[tiab] OR \"artificial intelligence\"[tiab] OR \"Equipment and Supplies\"[MeSH]) AND (clinical trial[pt] OR randomized controlled trial[pt] OR multicenter study[pt] OR \"first-in-human\"[tiab] OR feasibility[tiab] OR \"systematic review\"[pt])",
+        "dateField": "edat",
+        "fetchMax": 200,
+        "note": "2026-10-25 实测：草稿查询最近 1 天命中 31 条，低于 dailyCap 40。跑一周看质量再决定是否调整"
+      }
+    },
+    {
+      "id": "bioworld",
+      "name": "BioWorld",
+      "kind": "rss",
+      "sourceType": "industry_media",
+      "tier": "T2",
+      "status": "probe",
+      "config": {
+        "feedUrls": [
+          "https://www.bioworld.com/rss/20",
+          "https://www.bioworld.com/rss/topic/256-neurology-psychiatric"
+        ]
+      },
+      "note": "2026-10-25 网络检查：直连超时；经本机代理返回 403。2026-07 Tech Radar 从 GitHub 服务器能正常抓取（同样是诚实的程序 UA），说明拦截与出口 IP 有关。不伪装 UA、不轮换 IP；ZL 可试换一个常用的代理节点，仍 403 则保持 probe"
+    },
+    {
+      "id": "nature-surgery",
+      "name": "Nature Surgery",
+      "kind": "rss",
+      "sourceType": "academic",
+      "tier": "T2",
+      "status": "active",
+      "config": {
+        "feedUrls": [
+          "https://www.nature.com/subjects/surgery.rss",
+          "https://www.nature.com/subjects/neurosurgery.rss"
+        ]
+      }
+    },
+    {
+      "id": "medtech-intelligence",
+      "name": "MedTech Intelligence",
+      "kind": "rss",
+      "sourceType": "industry_media",
+      "tier": "T2",
+      "status": "active",
+      "config": {
+        "feedUrls": [
+          "https://medtechintelligence.com/feed/",
+          "https://medtechintelligence.com/category/product-development/product-development/feed/"
+        ]
+      }
+    },
+    {
+      "id": "med-tech-insights",
+      "name": "Med-Tech Insights",
+      "kind": "rss",
+      "sourceType": "industry_media",
+      "tier": "T2",
+      "status": "active",
+      "config": {
+        "feedUrls": [
+          "https://med-techinsights.com/feed/"
+        ]
+      }
+    },
+    {
+      "id": "medicaldevice-network",
+      "name": "Medical Device Network",
+      "kind": "rss",
+      "sourceType": "industry_media",
+      "tier": "T2",
+      "status": "active",
+      "config": {
+        "feedUrls": [
+          "https://www.medicaldevice-network.com/news/feed/",
+          "https://www.medicaldevice-network.com/feed/"
+        ]
+      }
+    },
+    {
+      "id": "massdevice",
+      "name": "MassDevice",
+      "kind": "rss",
+      "sourceType": "industry_media",
+      "tier": "T2",
+      "status": "probe",
+      "config": {
+        "feedUrls": [
+          "https://www.massdevice.com/feed/"
+        ]
+      },
+      "note": "Tech Radar 时期对云端 runner 返回 403；2026-10-25 从 Mac Mini 直连和经代理均 403。保持 probe，健康报告显式报错，不绕过；合规替代见 TODO（官方邮件简报）"
+    },
+    {
+      "id": "meddeviceonline",
+      "name": "Med Device Online",
+      "kind": "web_list",
+      "sourceType": "industry_media",
+      "tier": "T2",
+      "status": "probe",
+      "config": {
+        "url": "https://www.meddeviceonline.com/",
+        "itemSelector": null,
+        "linkSelector": null,
+        "titleSelector": null,
+        "publishedAtSelector": null
+      },
+      "note": "没有公开 RSS。2026-10-25 首页经代理可访问（200）；P1 确定新闻列表页地址与选择器"
+    }
+  ]
+}

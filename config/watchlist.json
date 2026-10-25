@@ -1,0 +1,14 @@
+{
+  "$comment": "关注词表：active=true 的术语会注入打分与结构化提示词，提高系统对这些方向的敏感度。新增只能来自《编辑建议》→ ZL 确认（D-010）。下面的种子来自 Tech Radar 的 Radar Items，按“个人兴趣暂不是重点”的原则默认未启用，需要时把 active 改为 true。",
+  "version": "0.1",
+  "terms": [
+    { "term": "DBS", "synonyms": ["deep brain stimulation", "脑深部电刺激"], "active": false, "origin": "tech-radar" },
+    { "term": "LITT", "synonyms": ["laser interstitial thermal therapy", "MRI-guided laser ablation", "激光间质热疗"], "active": false, "origin": "tech-radar" },
+    { "term": "BCI", "synonyms": ["brain-computer interface", "neural interface", "脑机接口"], "active": false, "origin": "tech-radar" },
+    { "term": "神外导航", "synonyms": ["neuronavigation", "neurosurgical navigation"], "active": false, "origin": "tech-radar" },
+    { "term": "神外手术机器人", "synonyms": ["neurosurgical robot", "stereotactic robot"], "active": false, "origin": "tech-radar" },
+    { "term": "手术规划", "synonyms": ["surgical planning", "planning workstation"], "active": false, "origin": "tech-radar" },
+    { "term": "MRgFUS", "synonyms": ["MR-guided focused ultrasound", "聚焦超声"], "active": false, "origin": "tech-radar" }
+  ],
+  "muted": []
+}

@@ -1,0 +1,18 @@
+{
+  "name": "aihot-medtech",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "每日外科医疗器械中文日报：自动采集、模型判断、规则编排",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check:network": "node --env-file-if-exists=.env --use-env-proxy scripts/check-network.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

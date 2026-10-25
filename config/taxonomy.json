@@ -1,0 +1,30 @@
+{
+  "$comment": "固定分类（模型结构化时只能从这里选）。自由术语不在这里，见 data/terms/ 与 watchlist.json。修改本文件需记入 docs/DECISIONS.md。",
+  "version": "0.1",
+  "sections": {
+    "regulatory": { "name": "监管与审批", "eventTypes": ["regulatory_approval", "recall_safety", "regulatory_policy"] },
+    "product_business": { "name": "产品与商业", "eventTypes": ["product_launch", "financing", "m_and_a", "partnership", "commercial_milestone"] },
+    "clinical_trial": { "name": "临床试验", "eventTypes": ["first_in_human", "trial_start", "trial_result", "trial_status_change"] },
+    "research": { "name": "研究前沿", "eventTypes": ["research", "review_or_guideline"] }
+  },
+  "eventTypes": {
+    "regulatory_approval": "获批/认证（FDA 510(k)/PMA/De Novo/突破性认定、CE、NMPA 等）",
+    "recall_safety": "召回、安全通报、不良事件",
+    "regulatory_policy": "监管政策、指南、医保与支付政策",
+    "product_launch": "产品上市、商业化首例、重大功能更新",
+    "financing": "融资",
+    "m_and_a": "并购、剥离",
+    "partnership": "合作、授权、分销",
+    "commercial_milestone": "装机量、营收、关键商业里程碑",
+    "first_in_human": "首次人体使用/首例手术",
+    "trial_start": "试验注册或启动（含关键性、IDE 研究）",
+    "trial_result": "试验结果发布",
+    "trial_status_change": "试验状态变化（招募、完成、终止）",
+    "research": "学术研究（器械/技术相关）",
+    "review_or_guideline": "综述、共识、临床指南"
+  },
+  "specialties": ["神经外科", "骨科与脊柱", "心血管与结构性心脏病", "普外与腔镜", "泌尿", "妇科", "胸外", "耳鼻喉", "眼科", "整形与创面", "麻醉与围术期", "介入与血管", "综合/跨专科"],
+  "technologies": ["手术机器人", "导航与术中影像", "能量平台与消融", "植入物与假体", "神经调控", "内镜与腔镜器械", "吻合与闭合器械", "影像/AI 软件", "可视化与 AR/VR", "监测与传感", "生物材料", "其他器械"],
+  "regions": ["美国", "欧洲", "中国", "日本", "其他", "全球"],
+  "sponsorTypes": ["企业发起", "医院/学术发起·企业参与", "医院/学术发起", "政府/其他", "不明"]
+}
