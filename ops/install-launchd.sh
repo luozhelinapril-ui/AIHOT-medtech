@@ -14,21 +14,25 @@ if [[ "$1" == "uninstall" ]]; then
   exit 0
 fi
 
-cat > "$PLIST" <<PLIST
+tmp=$(mktemp "$PLIST.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+cat > "$tmp" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
   <key>Label</key><string>$LABEL</string>
   <key>ProgramArguments</key>
-  <array><string>/bin/zsh</string><string>-lc</string><string>cd "$ROOT" && npm run -s tick</string></array>
+  <array><string>/bin/zsh</string><string>-lc</string><string>cd "$ROOT" &amp;&amp; npm run -s tick</string></array>
   <key>StartInterval</key><integer>1800</integer>
-  <key>RunAtLoad</key><true/>
+  <key>RunAtLoad</key><false/>
   <key>StandardOutPath</key><string>$ROOT/ops/logs/launchd.out.log</string>
   <key>StandardErrorPath</key><string>$ROOT/ops/logs/launchd.err.log</string>
 </dict>
 </plist>
 PLIST
+plutil -lint "$tmp"
+mv "$tmp" "$PLIST"
 
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"

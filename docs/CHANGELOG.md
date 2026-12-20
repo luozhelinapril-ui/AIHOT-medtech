@@ -2,6 +2,12 @@ Reality version: W14 | Last verified: 2026-12-20 by Codex
 
 # 变更记录
 
+## W14.1 定时器修复（2026-12-20）
+
+- 目标为避免无效 XML 和重载时额外执行。
+- ops/install-launchd.sh 转义命令、校验临时文件后替换并关闭 RunAtLoad，docs/ARCHITECTURE.md 同步说明。
+- 验证用 zsh -n、plutil -lint 和隔离模拟检查标签、命令及 1800 秒间隔。已有数据不变。
+
 ## W14 专科与 general 共存（2026-12-20）
 
 - 目标是合入专科②及事实核验，同时保留 general 的生产行为。

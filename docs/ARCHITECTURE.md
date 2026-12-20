@@ -20,7 +20,7 @@ Reality version: W14 | Last verified: 2026-12-20 by Codex
 ## 总体流程
 
 ```
-launchd 每 30 分钟运行 npm run tick（落在每小时 :08 / :38 左右）
+launchd 每 30 分钟运行 npm run tick（加载时不立即执行，分钟随载入时间变化）
    ├─ 平时：每 2 小时一轮 采集 → 判断
    ├─ 出刊前 60 分钟内：每轮都采集 → 判断（出刊那一轮只需收尾）
    └─ 周一至周五北京时间 07:45 之后、当天还没出刊：采集 → 判断 → 编排 → 放公众号草稿 → 本地 git 提交
@@ -148,7 +148,7 @@ launchd 每 30 分钟运行 npm run tick（落在每小时 :08 / :38 左右）
 
 ## 七、运行与可靠性（W2）
 
-- **定时**：`ops/install-launchd.sh` 安装，每 30 分钟 `npm run tick`。出刊前 60 分钟内（`config/selection.json` 的 `prePublishMinutes`）每轮都采集判断，工作日 07:45 后首轮出刊、放草稿，周末照常采集评分。
+- **定时**：`ops/install-launchd.sh` 安装前校验 plist，RunAtLoad 关闭，每 30 分钟 `npm run tick`。出刊前 60 分钟内（`config/selection.json` 的 `prePublishMinutes`）每轮都采集判断，工作日 07:45 后首轮出刊、放草稿，周末照常采集评分。
 - **运行锁**：`.cache/tick.lock` 记录进程号和时间；上一轮的进程已经不在、或超过 `lockStaleHours`（2 小时），就清除残留锁继续，不会因为一次异常退出而停摆。
 - **单步出错不中断**：tick 里的采集、判断、编排各是一“步”；采集或判断出错只记录，到出刊时间照样用已有的内容出刊。
 - **运行记录**：每次运行（包括无事可做的 tick）追加一条到 `data/runs/YYYY/MM/<北京日期>.jsonl`：命令、开始与结束时间、每一步是否成功、耗时和摘要（新增条数、判断条数、失败条数、是否被预算打断），无事可做时写明原因。以此确认定时任务确实在跑。
