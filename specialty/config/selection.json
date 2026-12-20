@@ -1,0 +1,63 @@
+{
+  "$comment": "入选门槛与日报规格。门槛起点沿用 AIHOT；运行一周后用反馈校准（D-009：暂不自动调整）。所有时间为北京时间。",
+  "version": "2.6",
+  "timezone": "Asia/Shanghai",
+  "edition": {
+    "publishAt": "08:30",
+    "checkEveryMinutes": 30
+  },
+  "thresholds": {
+    "T1": 60,
+    "T1_5": 65,
+    "T2": 76
+  },
+  "writeFloor": 50,
+  "coverage": {
+    "coreSourcesValidated": false,
+    "coreSourceIds": ["ctgov", "pubmed", "medtech-dive", "medtech-intelligence", "med-tech-insights", "medicaldevice-network"]
+  },
+  "report": {
+    "headline": 1,
+    "mobile": {
+      "maxHighlights": 7,
+      "depth": {
+        "targetStories": 5, "minIssueChars": 500, "maxIssueChars": 800,
+        "storyChars": 140, "maxRegistrations": 2, "sourceChars": 3600,
+        "leadTarget": 210, "storyTarget": 106, "draftAttempts": 2,
+        "technologyPattern": "机器人|脑机接口|植入式|植入物|激光消融|超声消融|经导管|经皮心室辅助|瓣膜|支架定位|神经刺激|人工心脏|眼压|手术导航|早期可行性",
+        "resultsPattern": "首要原因|主要原因|相关性|再干预|实现完全电隔离|表现更高|不良事件|预期误差|准确率|未见松动|临床成功率|优效|无统计学差异"
+      },
+      "archivedV23": { "titleChars": 34, "bodyChars": 84 },
+      "titleChars": 42,
+      "bodyChars": 240,
+      "totalChars": 270,
+      "clinicalOutcomePattern": "非劣|不劣|未达|达到.*终点|降低|减少|提高|改善|无显著|无差异|更短|更少|更准|相近|优于|升至|降至|显著|均实现|(?:率|误差|复发|脱位|死亡|再入院)[^。；]{0,10}\\d",
+      "secondaryPattern": "个案|一例|病例报告|问卷|调查|共识|观点文章|研究方案|研究设计|尚无结果|未报告.*结果|仅.*登记|受关注|虚拟种植|体模|离体研究|动物实验|猪体内|case report|study protocol"
+    },
+    "repeatWindowDays": 7,
+    "sections": ["global", "specialty", "frontier"],
+    "globalEvents": ["regulatory_approval", "recall_safety", "regulatory_policy", "product_launch", "financing", "m_and_a", "partnership", "commercial_milestone", "first_in_human"],
+    "surgicalRecallPattern": "surg(?:ery|ical)|navigat|cranial|endoscop|arthro|bone (?:anchor|fixation)|suture to bone|osteo[ -]?integrat|implant|catheter|guide ?wire|stent|graft|aortic|ablation|angioplasty|lithotripsy|intraocular|valve|orthop[a]?edic|laparoscop|intravascular|robotic|transcatheter|vascular access",
+    "majorClinicalPattern": "pivotal|first.in.human|first (?:US |human )?patients?|first commercial|关键性试验|首次人体|首例商业",
+    "preclinicalPattern": "phantom|cadaver|porcine|in (?:two |three |live |anesthetized )?pigs|in silico|animal model",
+    "frontierPattern": "ray[- ]tracing|virtual implant|brain.computer interfaces?\\b|pilot trial|临床前|虚拟种植|射线追踪|preclinical|in vitro|ex vivo|phantom|cadaver|animal model|porcine|prototype|proof.of.concept|first.in.human|feasibility|pilot study|可行性|原型|体模|离体|动物实验|概念验证"
+  },
+  "budget": {
+    "maxLlmCallsPerDay": 1500,
+    "maxCostPerDayCny": 10,
+    "maxOutputTokens": 1800,
+    "briefOutputTokens": 800,
+    "reviewContext": { "openingLines": 2, "matchChars": 22, "fragmentChars": 45 },
+    "businessInputChars": 1800,
+    "clinicalScreenChars": 700,
+    "conservativeCnyPerMillion": {
+      "deepseek-flash": { "input": 2.2, "output": 8.6 }
+    }
+  },
+  "terms": {
+    "windowDays": 56,
+    "minOccurrences": 8,
+    "minSourceTypes": 2,
+    "crossTopicMinTopics": 2
+  }
+}

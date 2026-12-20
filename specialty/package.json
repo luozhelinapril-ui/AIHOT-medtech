@@ -1,0 +1,31 @@
+{
+  "name": "aihot-medtech-specialty",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "海外外科器械专科日报，独立核验与本地试刊",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "validate": "node src/run.ts validate",
+    "collect": "node src/run.ts collect",
+    "enrich": "node src/run.ts enrich",
+    "judge": "node src/run.ts judge",
+    "compose": "node src/run.ts compose",
+    "replay": "node src/run.ts replay",
+    "test": "node --test scripts/check-budget.ts scripts/check-daily.ts scripts/check-evidence.ts scripts/check-integration.ts scripts/check-markets.ts scripts/check-mobile.ts scripts/check-probes.ts scripts/check-review.ts scripts/check-specialties.ts",
+    "probe": "node src/run.ts probe-coverage --baseline \"$HOME/Downloads/骨科.txt\" --from 2026-12-01 --to 2026-12-08",
+    "faults": "node src/run.ts faults",
+    "terms": "node src/run.ts terms",
+    "check:network": "node --env-file-if-exists=.env --use-env-proxy scripts/check-network.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.12.1"
+  }
+}

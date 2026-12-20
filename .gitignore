@@ -4,3 +4,10 @@ node_modules/
 ops/logs/
 .architecture-review/
 .DS_Store
+
+# 运行记录和本机凭据只留在部署环境
+/data/*
+/daily-feed/*
+/reports/
+.env.*
+!.env.example

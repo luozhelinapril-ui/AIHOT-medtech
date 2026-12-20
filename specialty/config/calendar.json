@@ -1,0 +1,153 @@
+{
+  "$comment": "工作日按临床专科轮换，专题滚动七天至北京时间 08:00。ophthalmology 沿用既有周五期号，子专科由 taxonomy 决定。watchlist 是专题标识，术语启用仍需确认。",
+  "version": "2.2",
+  "timezone": "Asia/Shanghai",
+  "window": {
+    "mode": "rolling",
+    "days": 7,
+    "endAt": "08:00"
+  },
+  "weekdays": {
+    "1": "ortho_spine",
+    "2": "general_uro_gyn",
+    "3": "cardio_interventional",
+    "4": "neurosurgery",
+    "5": "ophthalmology"
+  },
+  "topics": {
+    "ortho_spine": {
+      "name": "骨科与脊柱外科",
+      "focus": "关节/脊柱手术机器人、导航与光学跟踪（IR LED/3D 标定）、创伤运动医学、三类证注册",
+      "sources": [
+        "ctgov",
+        "pubmed",
+        "nifdc",
+        "nmpa",
+        "cmde",
+        "vcbeat",
+        "qixieke",
+        "medtech-dive",
+        "nature-surgery",
+        "medtech-intelligence",
+        "med-tech-insights",
+        "medicaldevice-network",
+        "ortho-this-week",
+        "orthoworld",
+        "healio-ortho",
+        "orthonline"
+      ],
+      "queryId": {
+        "pubmed": "ortho_spine",
+        "ctgov": "ortho_spine"
+      },
+      "watchlist": "ortho_spine",
+      "reportPolicy": "default"
+    },
+    "neurosurgery": {
+      "name": "神经外科",
+      "focus": "神外导航/机器人、DBS/LITT/BCI/MRgFUS、立体定向、颅底与脊柱融合",
+      "sources": [
+        "ctgov",
+        "pubmed",
+        "nifdc",
+        "nmpa",
+        "cmde",
+        "vcbeat",
+        "qixieke",
+        "medtech-dive",
+        "nature-surgery",
+        "medtech-intelligence",
+        "brain-stimulation",
+        "neuromodulation",
+        "medtronic",
+        "brainmed",
+        "shenwaizixun"
+      ],
+      "queryId": {
+        "pubmed": "neurosurgery",
+        "ctgov": "neurosurgery"
+      },
+      "watchlist": "neurosurgery",
+      "reportPolicy": "default"
+    },
+    "cardio_interventional": {
+      "name": "心血管外科",
+      "focus": "结构心、瓣膜、电生理、封堵/起搏、外周与神经介入",
+      "sources": [
+        "ctgov",
+        "pubmed",
+        "nifdc",
+        "nmpa",
+        "cmde",
+        "vcbeat",
+        "qixieke",
+        "medtech-dive",
+        "nature-surgery",
+        "jacc",
+        "jacc-interventions",
+        "daic",
+        "medtronic",
+        "abbott"
+      ],
+      "queryId": {
+        "pubmed": "cardio_interventional",
+        "ctgov": "cardio_interventional"
+      },
+      "watchlist": "cardio_interventional",
+      "reportPolicy": "default"
+    },
+    "general_uro_gyn": {
+      "name": "普外科、泌尿外科与妇科",
+      "focus": "普外、泌尿与妇科相关医疗器械及临床技术",
+      "sources": [
+        "ctgov",
+        "pubmed",
+        "nifdc",
+        "nmpa",
+        "cmde",
+        "vcbeat",
+        "qixieke",
+        "medtech-dive",
+        "jama-surgery",
+        "stryker-ir",
+        "sages",
+        "medtronic",
+        "medicaldevice-network",
+        "urology-times",
+        "jmig",
+        "european-urology",
+        "aua",
+        "eau"
+      ],
+      "queryId": {
+        "pubmed": "general_uro_gyn",
+        "ctgov": "general_uro_gyn"
+      },
+      "watchlist": "general_mis",
+      "reportPolicy": "default"
+    },
+    "ophthalmology": {
+      "name": "眼科、口腔与整形外科",
+      "focus": "眼科手术、相关影像与植入物，数字化口腔手术与种植，整形重建与医疗美容器械",
+      "sources": [
+        "ctgov",
+        "pubmed",
+        "medtech-dive",
+        "medtech-intelligence",
+        "med-tech-insights",
+        "medicaldevice-network",
+        "eyeworld",
+        "aao-news",
+        "alcon-ir",
+        "dental-tribune",
+        "plastic-surgery-practice"
+      ],
+      "queryId": {
+        "pubmed": "ophthalmology",
+        "ctgov": "ophthalmology"
+      },
+      "watchlist": "ophthalmology",
+      "reportPolicy": "default"
+    }
+  }
+}

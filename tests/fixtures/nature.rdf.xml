@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:prism="http://prismstandard.org/namespaces/basic/2.0/">
+<channel rdf:about="https://www.nature.com/subjects/surgery.rss"><title>Surgery : nature.com subject feeds</title>
+<items><rdf:Seq><rdf:li rdf:resource="https://www.nature.com/articles/s41591-026-01234-5"/></rdf:Seq></items></channel>
+<item rdf:about="https://www.nature.com/articles/s41591-026-01234-5">
+<title><![CDATA[Robot-assisted versus laparoscopic surgery: a randomized trial]]></title>
+<link>https://www.nature.com/articles/s41591-026-01234-5</link>
+<content:encoded xmlns:content="http://purl.org/rss/1.0/modules/content/"><![CDATA[<p>Nature Medicine, Published online: 25 October 2026; <a href="https://www.nature.com/articles/s41591-026-01234-5">doi:10.1038/s41591-026-01234-5</a></p>A multicenter trial of 800 patients.]]></content:encoded>
+<dc:identifier>doi:10.1038/s41591-026-01234-5</dc:identifier>
+<dc:date>2026-10-25</dc:date>
+<prism:doi>10.1038/s41591-026-01234-5</prism:doi>
+</item>
+</rdf:RDF>

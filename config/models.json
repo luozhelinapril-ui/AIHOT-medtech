@@ -1,16 +1,27 @@
 {
-  "$comment": "每一步用哪个模型。都兼容 OpenAI 接口；密钥只从 .env 读。默认全部 DeepSeek（D-005），P2 在评测样本上与 Kimi 对比后定下来。模型名在 P2 接入时以官方文档为准核对。",
-  "version": "0.1",
+  "$comment": "每一步用哪个模型。都兼容 OpenAI 接口；密钥只从 .env 读。默认全部 DeepSeek（D-005）。2026-10 DeepSeek 当前模型名为 deepseek-flash（deepseek-chat 已于 2026-07 退役）；thinking 关闭以降低成本与延迟（与 AIHOT 预设一致）。价格为估算（第三方页面 2026-10-18，高峰价，按 1 美元≈7.1 元折算），只用于预算上限，实际以账单为准。可用 npm run models:list 核对账号可用的模型名。",
+  "version": "0.2",
   "presets": {
-    "deepseek": { "baseUrlEnv": "DEEPSEEK_BASE_URL", "apiKeyEnv": "DEEPSEEK_API_KEY", "model": "deepseek-chat", "jsonMode": true },
-    "kimi": { "baseUrlEnv": "KIMI_BASE_URL", "apiKeyEnv": "KIMI_API_KEY", "modelEnv": "KIMI_MODEL", "jsonMode": true }
+    "deepseek": {
+      "baseUrlEnv": "DEEPSEEK_BASE_URL",
+      "apiKeyEnv": "DEEPSEEK_API_KEY",
+      "model": "deepseek-flash",
+      "jsonMode": true,
+      "extra": { "thinking": { "type": "disabled" } },
+      "priceCnyPerMTok": { "input": 2.2, "output": 8.6 }
+    },
+    "kimi": {
+      "baseUrlEnv": "KIMI_BASE_URL",
+      "apiKeyEnv": "KIMI_API_KEY",
+      "modelEnv": "KIMI_MODEL",
+      "jsonMode": true
+    }
   },
   "steps": {
     "prefilter": "deepseek",
     "score": "deepseek",
     "structure": "deepseek",
     "write": "deepseek",
-    "ctgovSponsor": "deepseek",
     "sameEvent": "deepseek",
     "lede": "deepseek"
   }

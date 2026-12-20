@@ -1,0 +1,23 @@
+{
+  "$comment": "推送管理统一位于本文件。公众号采用方案一：系统自动放草稿，ZL 周一至周五 09:00 在手机「订阅号助手」检查并发表（D-025，取代 D-024 的 11:30）。titleStyle=dated：草稿标题固定为「刊名｜日期」，不再按头条长度切换（D-028，取代 W1 的 headline）。enabled=false 时 tick 不碰微信。密钥只在 .env。",
+  "wechat": {
+    "enabled": true,
+    "delivery": {
+      "mode": "manual",
+      "sendAt": "09:00",
+      "timezone": "Asia/Shanghai"
+    },
+    "author": "外科器械日报",
+    "titleStyle": "dated",
+    "cover": "assets/wechat-cover.png",
+    "openComment": true,
+    "maxAttemptsPerDay": 6
+  },
+  "email": {
+    "$comment": "首次公众号真实群发成功后，ZL 于 2026-11-03 确认停止邮件推送（D-023）。SMTP 账号与收件人只在 .env。",
+    "enabled": false,
+    "fromName": "外科器械日报",
+    "maxAttemptsPerDay": 6,
+    "alertAfterMinutes": 60
+  }
+}

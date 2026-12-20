@@ -1,0 +1,14 @@
+{
+  "$comment": "运行与可靠性（W2）。gitPush：出刊后是否推送到 GitHub（ZL 2026-10-26：暂不推送，只在本地提交）。alerts：内部版顶部与 npm run doctor 的告警阈值。",
+  "version": "0.1",
+  "git": { "commit": true, "push": false },
+  "lockStaleHours": 2,
+  "freeze": { "from": "06:30", "to": "09:00" },
+  "weekly": { "weekday": "星期一", "extraDays": ["2026-10-31"] },
+  "alerts": {
+    "sourceFailRuns": 3,
+    "schedulerStaleMinutes": 90,
+    "budgetWarnRatio": 0.8,
+    "judgeFailuresWarn": 5
+  }
+}

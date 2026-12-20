@@ -1,172 +1,209 @@
-Reality version: P0（设计稿，尚无代码） | Last verified: 2026-10-25 by Claude（待 ZL 确认）
+Reality version: W14 | Last verified: 2026-12-20 by Codex
 
-# AIHOT-MedTech 架构 v0.1
+# AIHOT-MedTech 架构 v0.2
 
-## 这个系统每天为我产出什么
+本文只描述**当前的系统**。每一波改了什么见 `CHANGELOG.md`，为什么这样定见 `DECISIONS.md`。
+标注“规划中（Wn）”的部分还没有实现。
 
-每天北京时间 08:30，系统产出一份**面向器械行业从业者的中文日报**，覆盖前 24 小时的外科医疗器械动态。日报先以本地文件交付（`daily-feed/`），由我审读；接入公众号是之后的扩展项。
+## 两版日报的运行边界
 
-日报背后是一条全自动流水线：常开的 Mac Mini 定时从 Tech Radar 已验证过的 9 个信源抓取更新，所有原始条目归档；大模型（DeepSeek）判断每条是否属于范围、对器械从业者有多重要，并写好中文标题和摘要；按规则编排成日报。人不逐条审核。我的判断只通过一个轻量入口汇入：顺手打分、指出漏掉的内容、确认系统提出的建议（新术语、门槛调整）。系统据此越来越懂我的口味，对新方向越来越敏感。
+根目录的 `src/`、`config/`、`prompts/`、`data/` 和 `daily-feed/` 属于 general。下文描述 general。调度、自动备份与外发只运行原有命令。
 
-**核心交付是一份高质量的日报。** 其余的一切（归档、反馈、术语、建议）都服务于这一点。
+专科的入口是 `npm run specialty -- <命令>`。Node 读取根目录的 `.env`，CLI 将工作目录固定在 `specialty/`，显式传入的输入路径仍以调用目录为准。依赖、配置、判断、预算、锁、缓存、发布记忆和归档全部独立。读者版默认②，手动运行，不触发公众号或邮件。见[专科架构](../specialty/docs/ARCHITECTURE.md)。
+
+## 这个系统做什么
+
+常开的 Mac Mini 每天自动从 Tech Radar 验证过的信源采集外科医疗器械的更新，全部归档；由大模型（DeepSeek）判断每条是否属于范围、对器械从业者有多重要，并写好中文标题与摘要；周一至周五北京时间 07:45 按规则编排成一份日报（`daily-feed/`），自动放入公众号草稿箱，由 ZL 在 09:00 检查并手动群发。反馈、评测和校准建议由 ZL 确认后使用。
+
+**核心交付是一份高质量的日报。** 本项目的重点是让它背后的“采集 → 判断”高效、可靠。
 
 ## 总体流程
 
 ```
-config/sources.json（9 个信源，分级 T1/T2，每源有上限）
-   │  launchd 每 30 分钟检查一次：到点就跑，错过的会补跑
-   ▼
-① 采集 collect      PubMed · ClinicalTrials.gov · 媒体 RSS / 列表页
-   │  统一成 Item → 去重（网址 / PMID / NCT / DOI / 标题相似）
-   ▼  data/raw/YYYY/MM/DD.jsonl                      全部原始条目，永久保留
-② 补全 enrich       PubMed 摘要、CT.gov 发起方与干预、媒体正文
-   ▼
-③ 判断 judge        （DeepSeek，提示词在 prompts/）
-   预筛（是否属于外科器械范围）
-   → 独立打分 ×2（0–100）  +  结构化（事件类型 / 专科 / 技术 / 公司 / 监管阶段 / 术语）
-   → 平均分 ≥ 信源分级门槛 → 入选候选
-   → 入选与接近入选的：写中文标题 + 结论先行摘要 + 为什么重要
-   ▼  data/judged/YYYY/MM/DD.jsonl                   含落选条目的分数和理由
-④ 归并 group        与近 7 天已入选内容比较：同一事件只出一条，后续进展挂在原事件下
-   ▼
-⑤ 编排 compose      按规则编排，不调模型（只有导语调一次模型，并做防编造校验）
-   ▼  daily-feed/YYYY/YYYY-MM-DD.json  （结构化正本）
-      daily-feed/YYYY/YYYY-MM-DD.md    （公众号版草稿，由 JSON 生成）
-      daily-feed/internal/YYYY-MM-DD.md（内部版：分数、落选边缘条目、信源健康、运行数据）
-⑥ 归档与备份        每天 git commit，并推送到 GitHub 私有仓库（异地备份）
+launchd 每 30 分钟运行 npm run tick（落在每小时 :08 / :38 左右）
+   ├─ 平时：每 2 小时一轮 采集 → 判断
+   ├─ 出刊前 60 分钟内：每轮都采集 → 判断（出刊那一轮只需收尾）
+   └─ 周一至周五北京时间 07:45 之后、当天还没出刊：采集 → 判断 → 编排 → 放公众号草稿 → 本地 git 提交
 
-⑦ 反馈 feedback（本地网页，localhost）
-   👍 / 👎 / 改分 / “漏了”（粘贴链接）/ 术语收录或忽略 / 确认编辑建议
-   → data/feedback/judgments.jsonl（只增不改）
-   → 每周《编辑建议》：新兴术语、门槛建议、信源表现、参考示例更新 → 我点确认才生效
+① 采集 src/collect/        9 个信源（config/sources.json）
+   统一成 Item → 去重（条目 ID / 规范网址 / DOI / PMID）→ data/raw/YYYY/MM/<北京日期>.jsonl（全部保留）
+   CT.gov 的状态基线 → data/state/ctgov-status.json
+   每个信源每轮一条健康记录 → data/health/
+
+② 判断 src/judge/          只判断“属于下一期”的条目（出刊范围，见下）；每个信源每天不超过 dailyCap
+   预筛 → [打分 ×2 + 结构化]（并行）→ 平均分 ≥ writeFloor 时写中文文案
+   → data/judged/YYYY/MM/<北京日期>.jsonl（落选的也保存）；术语 → data/terms/ledger.jsonl
+
+③ 编排 src/compose/        出刊范围内、判断过的条目 → 归并同一事件 → 头条 / 四个栏目 / 补位 / 快讯 → 导语
+   → daily-feed/YYYY/<日期>.json（正本）、.md（公众号版）、internal/<日期>.md（内部版）
+   → data/state/reported.json（用过 / 考虑过的条目，防止重复）
+
+④ 反馈 src/feedback/        微信 Hermes / 命令行 → data/feedback/judgments.jsonl；历史邮件回复仍可读取，“同意 P1”→ decisions.jsonl
+                            → 参考示例（版本记在每条判断里）；“漏了”诊断 → data/feedback/diagnoses.jsonl（W3）
+                            → 评测、《编辑建议》（规划中，W4）
+⑦ 公众号 src/publish/       方案一（D-023）：自动放草稿，ZL 手动群发；公众号正文不含邮件的内部管理内容
+⑧ 邮件 src/publish/email.ts  已于 2026-11-03 首次真实群发后关闭（email.enabled=false）
+⑤ 运行记录与告警 src/ops/    data/runs/、内部版顶部告警、npm run doctor（W2）
 ```
 
-## 一、信源层（v0.1 只用 Tech Radar 现有的一组）
+## 一、采集
 
-| 信源 | 方式 | 分级 | 放开关键词后的做法 |
-|---|---|---|---|
-| ClinicalTrials.gov | 官方 API v2 | T1 | **重点源**，见下文“企业器械试验识别” |
-| PubMed | E-utilities（esearch + efetch） | T1 | 查询从“神经外科”放宽为“外科 × 器械/技术”，每天设上限 |
-| BioWorld、Nature Surgery、MedTech Intelligence、Med-Tech Insights、Medical Device Network、Med Device Online、MassDevice | RSS，没有 RSS 的用列表页 | T2 | **整条 feed 全收，不再用关键词过滤**，由模型预筛判断是否相关 |
+| 信源 | 方式 | 分级 | 状态 | 说明 |
+|---|---|---|---|---|
+| ClinicalTrials.gov | API v2 | T1 | active | 器械类干预；新注册 / 状态变化 / 结果发布；每天最多 80 条进入判断 |
+| PubMed | E-utilities | T1 | active | “外科 × 器械/技术 × 证据类型”查询，每天最多 40 条进入判断 |
+| Nature Surgery | RSS 1.0 | T2 | active | feed 里混有多年前的文章，靠出刊范围挡掉 |
+| MedTech Intelligence、Med-Tech Insights、Medical Device Network | RSS | T2 | active | 整条 feed 全收，由预筛判断相关性 |
+| BioWorld、MassDevice | RSS | T2 | probe | 经本机代理返回 403；只报错，不绕过 |
+| Med Device Online | 列表页 | T2 | probe | 列表页规则未配置（W5） |
 
-- 公司源、FDA、NMPA 和其他专科媒体暂不加入（见 `TODO.md`）。
-- MassDevice 之前拒绝了云服务器（403）。从家里的网络抓取可能可行，P1 实测；仍不行就明确报错，不绕过封锁。
-- 每个信源都有健康记录：抓取成功或失败、条目数、入选率。连续失败的信源会出现在内部版日报里。
+- **网络**：海外信源经本机代理（`.env` 的 `HTTPS_PROXY`，Node 以 `--use-env-proxy` 启动）；DeepSeek、Kimi 直连（`NO_PROXY`）。请求带诚实的 User-Agent，失败自动重试 2 次（网络错误、超时、429、5xx）。
+- **去重**：条目 ID（信源 + 标识符或网址哈希）、规范网址、DOI、PMID，任一命中即视为已采集（`data/state/seen.json`）。CT.gov 同一个试验会产生多个事件，只按事件 ID 去重。
+- **CT.gov 企业器械试验识别**：
+  1. 规则层：主要发起方类别 `INDUSTRY` → 企业发起；任一合作方为 `INDUSTRY` → 医院/学术发起·企业参与；`NIH/FED/OTHER_GOV` → 政府/其他；`OTHER` 但名称像公司 → 交给模型。
+  2. 模型层：在结构化这一步顺带判断，不多调一次模型。
+  3. 状态变化与上一次看到的状态比对；第一次见到的老试验只记基线、不报告。
+- **旧文标签**：发现时已发布超过 48 小时的条目标为 `stale`，只用于健康统计；进不进日报由出刊范围决定。
 
-### ClinicalTrials.gov：企业器械试验识别
+## 二、出刊范围（W1，D-013）
 
-关键词覆盖不了这件事，所以改看结构化字段，按三层判断：
+“下一期收录哪些条目”只在 `src/compose/scope.ts` 定义一次，判断和编排共用：
 
-1. **规则层（不花钱）**：干预类型含 `DEVICE`；主要发起方的机构类别（`leadSponsor.class`）为 `INDUSTRY`，**或**任一合作方为 `INDUSTRY` → 标为“企业发起/参与”。字段 `isFdaRegulatedDevice` 作为额外加权信号。
-2. **模型层（只处理模糊情况）**：发起方类别为 `OTHER`、但名字像公司（Inc、Ltd、Medical、GmbH、有限公司……）或模糊的，交给模型判断是医院/大学还是厂商，并识别“医院发起、厂商提供器械”的情况。
-3. **事件类型**：区分新注册的试验、状态变化（开始招募、完成、终止）、结果发布，这三类的重要性不同。首次人体试验、关键性/注册性试验、IDE 研究应得到更高分。
+| 情况 | 规则 |
+|---|---|
+| **日常**：上一期在 72 小时内出过刊，或正常跨周末接续周五刊 | ① 上一期出刊之后才**第一次采集到**的条目；② 有具体时刻的，发布时间 ≥ 上一期出刊 − 6 小时；只有日期的（CT.gov、PubMed），日期 ≥ 上一期出刊那天（UTC）− 1 天 |
+| **补追期**：第一期，或非计划间隔超过 72 小时 | 采集时刻和发布时间都最多往前追 72 小时；内部版顶部标明 |
 
-研究者自发的试验照样归档，但默认分数更低。这些规则和具体字段写法在 P1 用真实数据核对。
+- 不重复：每条只在它第一次被采集到之后的那一期出现；不漏：出刊前最后一轮采集到的也算。
+- 省钱：判断只处理范围内的条目，feed 里的旧稿不会被送进模型。
+- 参数在 `config/selection.json` 的 `edition`：`startGraceHours`、`dateOnlyGraceDays`、`catchUpHours`。
 
-## 二、判断层（借用 AIHOT 的方法，换成我的标准）
+## 三、判断
 
-- **读者**：器械行业从业者（产品、注册、市场、商务、研发），并兼顾关注行业的投资人。评分标准的第一句就写读者是谁。
-- **预筛**：宽进，只拦明显无关的内容（药物、与器械无关的纯临床内容、非外科领域）。
-- **打分**：同一份标准独立打两次分，取平均。分级门槛从 AIHOT 的 T1 60 / T2 76 起步，跑一周后校准。打分时不告诉模型信源是谁，避免因为名气加分。
-- **结构化**：
-  - 固定字段：事件类型（获批/上市/首例/试验启动/试验结果/融资并购/合作/召回安全/研究进展）、专科（神外/骨科/心血管/普外/泌尿/妇科/眼科/……）、技术类别（机器人/导航/能量平台/植入物/影像与 AI/……）、公司、监管阶段与地区。
-  - 自由字段：**术语**，要求先复用已知术语，确实没有合适的才造新词。
-- **写作**：中文标题，结论放在第一句的摘要，以及“为什么重要”（从器械从业者的角度写）。防编造规则沿用 AIHOT：不写原文没有的公司、数字、结论。
-- **模型**：默认全部用 DeepSeek；每一步可单独换模型（`config/models.json`），Kimi 作为备选，P2 在同一批样本上对比。
-- **省钱机制**：每次模型调用按“提示词版本 + 输入”做缓存，重跑不重复付费；提示词按内容哈希自动版本化；每天有调用上限。
+- **读者**：器械行业从业者（产品、注册、临床、市场、商务、研发），兼顾投资人。
+- **预筛**（`prompts/prefilter.md`）：只拦明显无关的（纯药物、非器械、营销推广）；拿不准的放行。
+- **打分**（`prompts/score.md`）：同一标准独立打两次分（temperature 0.8），取平均；五个维度按事件类型加权；打分时不提供来源名称。门槛按信源分级：T1 60 / T1.5 65 / T2 76（`config/selection.json`，D-009：一周后再校准）。
+- **结构化**（`prompts/structure.md`）：事件类型、专科、技术、公司、地区、监管阶段、关键事实、术语、试验发起方类型。分类只能从 `config/taxonomy.json` 选；术语优先复用已知术语。
+- **写作**（`prompts/write.md`）：平均分 ≥ 50 才写：中文标题、结论先行的摘要、为什么值得关注、快讯句。
+- **参考示例**：最近 8 条人工判断自动注入打分提示词（入口在 W3 上线后才有数据）。
+- **关注词表**（`config/watchlist.json`）：已启用的术语注入打分与写作提示词；目前全部未启用。
+- **模型与成本**：DeepSeek `deepseek-flash`（关闭思考模式），每一步可单独换模型（`config/models.json`）。每次调用按“模型 + 输入”缓存（`.cache/llm/`），重跑不重复付费；每天最多 1500 次、10 元，超过就停；用量记在 `data/llm-usage/`。首跑实测：100 次调用约 0.39 元。
+- **失败处理**：单条失败留在队列，下一轮重试；预算用完或模型未配置时整轮停止并记日志。
 
-## 三、日报（核心交付）
+## 四、编排
 
 | 部分 | 规则 |
 |---|---|
-| 导语 | 一段话（模型写；如果出现条目里没有的名字或数字，就退回模板句） |
-| 头条 1 条 | 当天分数最高、且是具体事件的那条 |
-| 正文 8–12 条 | 分栏：监管与审批 / 产品与商业 / 临床试验 / 研究前沿；同一信源最多 2 条 |
-| 快讯 ≤ 10 条 | 一行一条 |
-| 来源 | 每条只写“来源 · 日期”，完整链接列表放在文末或附表（公众号正文里的外链点不了） |
+| 头条 | 分数最高的一条 |
+| 正文 | 过门槛的，最多 12 条，同一信源最多 2 条；不足 8 条时用接近门槛（≥ 50 分）的补位 |
+| 栏目 | 监管与审批 / 产品与商业 / 临床试验 / 研究前沿（按事件类型，`config/taxonomy.json`） |
+| 快讯 | 其余写好文案的，最多 10 条 |
+| 归并 | 同一事件只留分数最高的一条，其他来源标“另见”；7 天内报过的同一事件跳过，后续进展标“进展”。先用规则（NCT / PMID / DOI、标题相似度），拿不准的才问模型 |
+| 导语 | 模型写，出现条目里没有的拉丁字母名称或关键数字就改用模板 |
+| 内部版 | 告警 → 刊物正文 → 运行数字 → 信源健康 → 见报条目的分数 → 差一点入选 → 企业发起/参与的器械试验 → 新兴术语 → 反馈与诊断 → 本期范围内全部候选 |
 
-- 时间窗口：北京时间前一日 08:00 到当日 08:00；08:30 出刊。
-- 7 天内报过的事件，只有出现实质新进展时才再进日报。
-- 只用自己写的摘要，并注明出处，不做全文翻译。
-- **内部版**另外附上每条的分数、差一点入选的条目（方便我指出“漏了”）、信源健康状况和运行数据。
+同一期可以重跑（`npm run compose -- --day <日期>`），结果一致。
 
-## 四、术语涌现（延续 Tech Radar 的 D3 设计，并做成自动化）
+**日报 JSON 是对发布侧的接口**（`daily-feed/YYYY/<日期>.json`，类型见 `src/compose/index.ts` 的 `Edition`）：发布、简报、反馈命令都读它。字段只加不改；`window` 表示本期实际覆盖的时段。
 
-1. 每条信息抽取出的术语都记入术语台账（`data/terms/ledger.jsonl`）。
-2. 自动统计每个术语在 8 周滚动窗口里的频次，以及它出现在几种信源类型里。
-3. **达到 D3 阈值**（8 周内出现 ≥10 次，且覆盖 ≥2 种信源类型）→ 写进每周《编辑建议》。
-4. 我只做一个动作：**收录**（进入 `config/watchlist.json`，可附同义词）或**忽略**（进屏蔽表）。
-5. 关注词表会自动注入打分和结构化提示词，系统对这个方向从此更敏感。
-6. 每月由模型提出近义词合并建议（解决标签漂移），同样由我确认后生效。
+## 五、术语涌现（D-010）
 
-原则不变：系统只提建议，不自动扩大分类体系。
+结构化抽出的术语记入台账；8 周内出现 ≥ 10 次、并覆盖 ≥ 2 种信源类型的新术语列在内部版。收录 / 忽略的确认入口在 W3–W4。
 
-## 五、反馈与校准（人工少、自动多）
+## 六、反馈与校准
 
-- **入口**：Mac Mini 上的本地网页。不是审核队列，看日报时顺手点几下即可。
-- **记录**：所有操作只增不改地追加到 `data/feedback/judgments.jsonl`，格式沿用 Tech Radar 的判断事件。
-- **自动使用**：
-  - 最近的评分自动轮换为打分提示词里的参考示例（每次变化都记入版本）；
-  - 每周用累积的评分加上 Tech Radar 的 115 条历史判断做评测，算出各门槛下的查准率和查全率；
-  - 按信源统计入选率和被否率。
-- **需要我确认的**：门槛调整、术语收录、提示词的实质修改。门槛是否允许在一个范围内自动调整，**跑满一周后再决定**。
+- **记录**（W6，D-022）：ZL **回复日报邮件**，每行一条：“👍2 / +2、👎5 太水 / -5、3 改80、漏了 <链接> 说明”，写入 `data/feedback/judgments.jsonl`（`origin: "email"`，只增不改，带当时的标题和系统分快照）。微信 Hermes（D-016）保留为备用入口。
+  - 读信：`src/publish/imap.ts`（无依赖 IMAP，`imap.mail.me.com:993`，与发信同一账号和 App 专用密码；只读，`BODY.PEEK`，不标已读、不删）。随采集轮次一起查（平时每 2 小时，出刊前 1 小时每轮），判断这一轮就能用上新的参考示例。手动：`npm run inbox`。
+  - 只认发件人在 `EMAIL_FEEDBACK_FROM`（默认 `EMAIL_TO`）里、并且是回复日报邮件的信（In-Reply-To / References 带日报的 Message-ID `aihot-medtech-<日期>-…`，或主题是某期日报）；编号按那一期。引用原信、签名之后的内容不读（`src/feedback/mime.ts`、`email-reply.ts`）。
+  - 每封处理完马上记 UID 与 Message-ID（`data/state/inbox.json`），不重复；处理结果追加到 `data/feedback/inbox.jsonl`；随即回一封回执（“记下 N 条，M 条没处理”）。下一封日报开头再汇总：“已收到你的 N 条反馈 / 已落地 P1”。
+  - 也认：“补发 10-28”（重发那一期的邮件）。
+- **拍板**（W6）：需要 ZL 决定的事登记在 `data/state/proposals.json`（`src/feedback/proposals.ts`），编号 P1、P2…，日报邮件里列在“待你决定”。ZL 回“同意 P1 / 不同意 P2 理由”，记到 `data/feedback/decisions.jsonl`。
+  - 换文件类的（例如评测过的候选提示词替换正式提示词）：tick 在部署窗口外（北京时间 06:30–09:00 以外，`config/ops.json` 的 `freeze`）自动落地：替换文件 → `docs/DECISIONS.md` 追加一条 → 开发记录 → 本地提交（`src/feedback/apply.ts`）。
+  - 其余（加信源、改查询、换模型）由编码 agent 落地后 `npm run proposals -- applied P3 <说明>`；落地前邮件里一直显示“已同意、待落地”。
+- **参考示例**：最近 8 条带标题的人工判断注入打分提示词。每条判断的 `promptVersions.examples` 记下当时用的示例版本（没有示例时为 `none`），内部版可以核对反馈是否已生效（W3）。
+- **“漏了”诊断**（W3，`src/judge/missed.ts`）：每轮 tick 处理新的“漏了”反馈（没有就不花钱），沿流水线找出卡在哪一步，写入 `data/feedback/diagnoses.jsonl`：
 
-## 六、技术选型
+  | 环节 | 含义 | 后续用途 |
+  |---|---|---|
+  | uncovered | 网站不在信源里 | 信源建议（D-006：只记录） |
+  | not_collected | 网站在信源里，但这条没出现在 feed / 接口里 | 检查信源的抓取方式 |
+  | out_of_scope | 采到了，但第一次采到时已是旧稿或没有日期 | 检查出刊范围参数 |
+  | not_judged | 在范围内但没判断（超过每日上限 / 模型出错） | 检查 dailyCap |
+  | blocked | 预筛拦下 | 校准预筛 |
+  | low_score | 分数低于门槛 | 评分标准与门槛的校准样本（W4） |
+  | not_used | 过了门槛但编排时没用上 | 检查归并与版面 |
+  | used | 其实已经见报 | — |
 
-| 项 | 选择 | 理由 |
-|---|---|---|
-| 运行环境 | Mac Mini 常开 + launchd | 不依赖云服务器 |
-| 网络 | 海外信源经本机代理（`.env` 的 `HTTPS_PROXY`，Node 以 `--use-env-proxy` 启动）；国内模型服务直连 | 2026-10-25 实测：不走代理时大部分海外信源连接超时；代理状态纳入信源健康 |
-| 语言 | Node.js 24 + TypeScript（不需要构建步骤，Node 直接运行） | 与 AIHOT 一致，方便搬代码；有类型检查，但没有构建负担 |
-| 存储 | 按天切分的 JSONL + JSON 配置；v0.1 不用数据库 | 能用 git 管理和备份，人也能直接读；数据量大了再加 SQLite 索引 |
-| 依赖 | 尽量少：XML/RSS 解析、HTML 解析，模型直接用 fetch 调用 | 好维护 |
-| 定时 | 每 30 分钟检查一次，到点就跑、错过就补跑，同一期不会重复出 | 不怕重启或休眠，也不受夏令时影响 |
-| 备份 | 每天 git push 到 GitHub 私有仓库 | 异地备份 + 历史可追溯 |
+  没采到的链接会现场抓取，按当前标准判断一次（约 4 次模型调用），看系统现在会不会选它。也可以手动运行 `npm run diagnose -- <链接>`。
+- **内部版第八节“反馈与诊断”**：最近 7 天的反馈统计、你和系统意见不一致的条目（👎 了见报的、改分相差 ≥ 15）、“漏了”诊断、参考示例是否已用于本期打分。
+- **评测**（W4a，`src/eval/`）：用人工判断过的样本检查“判断”这一层。
+  - 样本：Tech Radar 的历史审核一次性导入 `data/eval/gold-techradar.jsonl`（加星或“确认 + 战略价值高”→ 应该见报；确认 → 值得看；以器械相关性弱 / 分量不够拒绝 → 不该见报；以“不属于神外”拒绝 → 范围差异，不计入指标；Tech Radar 的 AI 评审自动落定的不导入，只用人的判断）；ZL 的反馈每次现读（👍 值得看、👎 不该见报、漏了 → 应该见报、改分按分数归类）。
+  - 材料：和日常一样——PubMed 按 PMID 取摘要、CT.gov 按 NCT 号取登记信息、反馈条目用当时的原始条目；取不到的退回“标题 + 摘要”并在报告中标明。缓存在 `data/eval/items.jsonl`。
+  - 打分：只做预筛和两次打分，不带参考示例（防止反馈条目被自己的示例泄题）；有调用缓存，提示词不变时重评不花钱。模型用量与日常合并记账。
+  - 指标：按门槛分组（研究与试验 T1 / 媒体 T2），当前门槛下“应该见报的过门槛”“值得看的过门槛 / 达到写作线”“不该见报的误入”“精确率”，并从 40 到 90 扫描门槛，给出 F1 最高的位置（正负例都 ≥ 5 条才给）。
+  - 何时跑：tick 在当天这期出完、这一轮不采集、当天用量低于预算一半时，如果样本变了、预筛/打分提示词或门槛变了、或距上次满 7 天，就评测；每轮最多 8 分钟，没评完下一轮接着评。手动：`npm run eval`。
+  - 输出：报告 `daily-feed/internal/eval/<日期>.md`，明细 `data/eval/runs/<日期>.json`，状态 `data/state/eval.json`。
+- **规划中（W4b）**：每周《编辑建议》（评测 + 反馈 + 信源健康 + 术语），确认后落地并记录。
+- 护栏：系统能自己做的只有轮换参考示例；门槛、提示词、查询、信源、术语的任何变化都要 ZL 确认（D-008）。
 
-## 七、目录结构
+## 七、运行与可靠性（W2）
+
+- **定时**：`ops/install-launchd.sh` 安装，每 30 分钟 `npm run tick`。出刊前 60 分钟内（`config/selection.json` 的 `prePublishMinutes`）每轮都采集判断，工作日 07:45 后首轮出刊、放草稿，周末照常采集评分。
+- **运行锁**：`.cache/tick.lock` 记录进程号和时间；上一轮的进程已经不在、或超过 `lockStaleHours`（2 小时），就清除残留锁继续，不会因为一次异常退出而停摆。
+- **单步出错不中断**：tick 里的采集、判断、编排各是一“步”；采集或判断出错只记录，到出刊时间照样用已有的内容出刊。
+- **运行记录**：每次运行（包括无事可做的 tick）追加一条到 `data/runs/YYYY/MM/<北京日期>.jsonl`：命令、开始与结束时间、每一步是否成功、耗时和摘要（新增条数、判断条数、失败条数、是否被预算打断），无事可做时写明原因。以此确认定时任务确实在跑。
+- **告警**（`src/ops/alerts.ts`，阈值在 `config/ops.json`），写在内部版最顶部，`npm run doctor` 也会列出：
+
+  | 告警 | 条件 |
+  |---|---|
+  | 信源连续失败 | active 信源连续 3 次采集失败（probe 信源不告警） |
+  | 代理可能断开 | 最近一轮所有 active 信源都是网络错误 |
+  | 判断提前停止 | 24 小时内判断被预算上限或模型配置打断 |
+  | 判断失败偏多 | 24 小时内单条判断失败 ≥ 5 次 |
+  | 运行步骤出错 | 24 小时内有任何一步失败 |
+  | 预算接近上限 | 当天用量到上限的 80% |
+  | 定时任务可能没在跑 | 上一次运行距今超过 90 分钟 |
+  | 本期未判断 / 版面不足 | 范围内有条目没判断；正文（含头条）少于 9 条 |
+
+- **自检** `npm run doctor [-- --net]`：环境（Node、密钥、代理；`--net` 时检查代理端口）、定时任务（上一次运行、24 小时 tick 次数）、出刊（最近一期、下一期范围）、每个信源的连续失败次数、告警、数据完整性（JSONL 可解析、原始条目 ID 唯一且字段齐全、判断结果对得上原始条目和索引、状态文件可读）、git 状态、磁盘占用。有 ❌ 时退出码为 1。
+- **幂等**：采集靠去重、判断靠已判断索引（`data/state/judged.json`）和调用缓存、编排靠 `reported.json`，都可以安全重跑。
+- **备份**：出刊后在本地 `git commit` data/ 与 daily-feed/；是否推送由 `config/ops.json` 的 `git.push` 决定（目前为 false，D-017）。
+- **邮件（已停止，W7）**：ZL 于 2026-11-03 确认第一次公众号真实群发成功，`config/publish.json` 的 `email.enabled=false`；tick 不再发送日报或邮件告警（D-023）。历史 SMTP、重试、状态与邮件反馈代码仍保留，恢复需 ZL 确认。
+  - 手动预览与测试仍可用；开发记录：`npm run note -- <波次> <一两句>`。
+- **日志**：`ops/logs/<北京日期>.log`（不进 git）。
+
+## 八、目录
 
 ```
-AIHOT-medtech/
-  README.md  AGENTS.md
-  docs/        ARCHITECTURE.md  DECISIONS.md  TODO.md
-  config/      sources.json  selection.json（门槛、上限）  taxonomy.json  watchlist.json  models.json
-  prompts/     prefilter.md  score.md  structure.md  write.md  lede.md  same-event.md  ctgov-sponsor.md
-  src/         collect/  enrich/  judge/  group/  compose/  feedback/  lib/  run.ts
-  data/        raw/  judged/  terms/  feedback/  health/        （git 管理）
-  .cache/      llm/                                            （不进 git）
-  daily-feed/  YYYY/YYYY-MM-DD.{json,md}   internal/
-  reports/     weekly-editor/                                  （每周《编辑建议》）
-  ops/         launchd 配置、日志（日志不进 git）
-  reference/   → .architecture-review（AIHOT 与 Tech Radar 快照，只读、不进 git）
+config/      sources.json  selection.json  taxonomy.json  watchlist.json  models.json  ops.json（运行与告警）  publish.json（推送规则统一管理：公众号开关、工作日 09:00、人工确认、邮件开关）
+prompts/     prefilter  score  structure  write  same-event  lede（.md）
+src/
+  collect/   index.ts（调度、去重、归档、健康） rss.ts  pubmed.ts  ctgov.ts  web-list.ts
+  judge/     index.ts（流水线、待判断队列） llm.ts（调用、缓存、预算） prompts.ts  material.ts  priority.ts  terms.ts  missed.ts（“漏了”诊断）
+  compose/   index.ts（选稿、归并、版面、导语） scope.ts（出刊范围） similar.ts（同一事件规则） render.ts
+  lib/       types.ts  config.ts  paths.ts  time.ts  dates.ts  xml.ts  http.ts  jsonl.ts  text.ts  url.ts  ids.ts  log.ts
+  ops/       runs.ts（运行记录） alerts.ts（告警规则） doctor.ts（自检与数据完整性）
+  publish/   index.ts（草稿） email.ts（日报邮件、告警邮件） mail.ts（SMTP 设置与 MIME） smtp.ts（无依赖 SMTP 客户端） status.ts（系统状况） wechat-*.ts brief.ts
+  ops/notes.ts  开发记录（进邮件的“最近完成的开发”）
+  publish/imap.ts  无依赖 IMAP 客户端（W6）
+  feedback/  cli.ts（反馈命令） mime.ts（解析收到的邮件） email-reply.ts（邮件回复：反馈、拍板、回执） proposals.ts（待你决定） apply.ts（落地同意的事项）
+  feedback/  反馈命令（发布对话维护，见 docs/PUBLISHING.md）
+  eval/      gold.ts（评测样本：Tech Radar 导入、反馈） run.ts（取材料、打分、指标、门槛扫描、报告）
+  run.ts     命令入口：tick / daily / collect / judge / compose / status / doctor / diagnose / eval（以及发布侧的 publish / email / brief / feedback）
+scripts/     check-network.ts  models-list.ts
+tests/       collect.test.ts  pipeline.test.ts  ops.test.ts  feedback.test.ts  eval.test.ts  publish.test.ts / email.test.ts（发布侧）  fixtures/
+data/        raw/  judged/  health/  runs/  llm-usage/  terms/  feedback/  eval/  state/（git 管理）
+daily-feed/  YYYY/<日期>.{json,md}  internal/<日期>.md  internal/eval/<日期>.md
+ops/         install-launchd.sh  logs/（不进 git）
+.cache/      llm/ 调用缓存、tick.lock（不进 git）
 ```
 
-## 八、从两个项目各拿什么
+## 九、已知风险
 
-| 来自 AIHOT（MIT 许可，按需搬片段，保留出处） | 来自 Tech Radar |
-|---|---|
-| 预筛 → 双评分 → 分级门槛的判断结构 | 9 个已验证的信源与 RSS 地址 |
-| 评分、写作和防编造提示词的写法 | 判断事件格式（judgments.jsonl） |
-| 日期解析、RSS 和列表页解析 | D3 升格阈值、Park 池与分类空白的思路 |
-| 日报规则编排、导语防编造校验 | 115 条历史判断 → 初始评测样本 |
-| 评测脚本（门槛扫描、查准查全） | PMID/NCT/DOI 去重；信源效果统计 |
-| 调用缓存、预算上限、提示词版本化 | 阶段制开发纪律、文档头部的“现实版本”标注 |
-
-## 九、阶段
-
-| 阶段 | 内容 | 验收 |
-|---|---|---|
-| P0 | 文档、目录骨架、配置迁移（今天） | ZL 确认本文 |
-| P1 | 采集 + 归档 + 信源健康；CT.gov 企业器械试验识别 | 连续 3 天有完整的原始归档，失败会明确报出 |
-| P2 | 判断层；用历史判断评测；DeepSeek / Kimi 对比 | 评测样本上的查准率达到 ZL 认可的水平 |
-| P3 | 日报编排（公众号版 + 内部版） | ZL 审读前几期，满意后定版 |
-| P4 | 反馈网页、每周《编辑建议》、术语台账 | 一周内完成一次“建议 → 确认 → 生效”的闭环 |
-| 一周后 | 决定门槛是否允许在范围内自动调整 | 记入 DECISIONS.md |
-
-## 十、已知风险
-
-- **信源可达性**：部分媒体可能封锁抓取或只提供摘要；这类情况只报错，不绕过。
-- **CT.gov 发起方类别不总准确**（小公司被标成 `OTHER`），由模型层兜底，需要用真实数据检验。
-- **放开关键词后条目量上升**：判断质量和成本都要在第一周观察，靠每源上限控制。
-- **历史评测样本偏小、偏神外、拒绝样本少**（17 条），需要第一周的反馈补足。
-- **事件归并 v0.1 比较弱**：同一事件的不同报道可能各出一条，靠内部版观察后再加强。
-- **公众号排版限制**：外链点不了、篇幅有限，已在结构化 JSON → 公众号版的设计中预留。
+- **媒体覆盖偏薄（10-27 实测）**：MassDevice 对代理出口一直 403，BioWorld 大部分时间 403；能用的媒体源 24 小时只有个位数新稿（10-27 那期：Medical Device Network 2 条、Med-Tech Insights 1 条、BioWorld 4 条，MedTech Intelligence 与 Nature Surgery 0 条新稿）。正文因此只有 4 条（目标 8–12）。这是信源问题，不是门槛问题，需要 ZL 决定是否扩源（D-006）。
+- Med Device Online 首页的“Latest Headlines”多为几个月前的企业新闻稿（例如 7 月 1 日的稿件），接入也补不了量，暂留 probe。
+- PubMed 查询命中的多为个案报告和小样本研究（首跑 28 篇最高 47 分），性价比待 W5 调整。
+- CT.gov 发起方类别不总准确，模型兜底的效果待真实数据检验。
+- 事件归并 v1 偏保守：同一事件不同说法的报道可能各出一条。
+- 评测样本（Tech Radar）偏神外、拒绝样本少，需要反馈补足。
+- 出刊范围依赖上一期的出刊时刻：手动删除 `daily-feed` 里的期次会改变下一期的范围。

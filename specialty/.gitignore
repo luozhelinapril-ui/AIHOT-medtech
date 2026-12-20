@@ -1,0 +1,6 @@
+# 本机运行目录。专科归档与 general 分开备份。
+/data/
+/daily-feed/
+/reports/
+/.cache/
+/.env*

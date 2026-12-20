@@ -1,0 +1,23 @@
+{
+  "$comment": "与 general 的生产模型和推理模式保持一致。legacyCacheModel 仅用于读取历史结果和检查扣费未决的请求。",
+  "version": "0.2",
+  "presets": {
+    "deepseek": {
+      "baseUrlEnv": "DEEPSEEK_BASE_URL", "apiKeyEnv": "DEEPSEEK_API_KEY",
+      "model": "deepseek-flash", "jsonMode": true,
+      "extra": { "thinking": { "type": "disabled" } },
+      "legacyCacheModel": "deepseek-chat",
+      "legacyModelsHash": "08e5d30ad4f463575172d32c1bf0d4ff581f12097d7ef4035e431b34b8f60084"
+    },
+    "kimi": { "baseUrlEnv": "KIMI_BASE_URL", "apiKeyEnv": "KIMI_API_KEY", "modelEnv": "KIMI_MODEL", "jsonMode": true }
+  },
+  "steps": {
+    "prefilter": "deepseek",
+    "score": "deepseek",
+    "structure": "deepseek",
+    "write": "deepseek",
+    "ctgovSponsor": "deepseek",
+    "sameEvent": "deepseek",
+    "lede": "deepseek"
+  }
+}

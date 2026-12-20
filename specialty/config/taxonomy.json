@@ -1,0 +1,188 @@
+{
+  "$comment": "固定分类（模型结构化时只能从这里选）。自由术语不在这里，见 data/terms/ 与 watchlist.json。修改本文件需记入 docs/DECISIONS.md。",
+  "version": "2.2",
+  "sections": {
+    "regulatory": {
+      "name": "监管与审批",
+      "eventTypes": [
+        "regulatory_approval",
+        "recall_safety",
+        "regulatory_policy"
+      ]
+    },
+    "product_business": {
+      "name": "产品与商业",
+      "eventTypes": [
+        "product_launch",
+        "financing",
+        "m_and_a",
+        "partnership",
+        "commercial_milestone"
+      ]
+    },
+    "clinical_trial": {
+      "name": "临床试验",
+      "eventTypes": [
+        "first_in_human",
+        "trial_start",
+        "trial_result",
+        "trial_status_change"
+      ]
+    },
+    "research": {
+      "name": "研究前沿",
+      "eventTypes": [
+        "research",
+        "review_or_guideline"
+      ]
+    }
+  },
+  "eventTypes": {
+    "regulatory_approval": "获批/认证（FDA 510(k)/PMA/De Novo/突破性认定、CE、NMPA 等）",
+    "recall_safety": "召回、安全通报、不良事件",
+    "regulatory_policy": "监管政策、指南、医保与支付政策",
+    "product_launch": "产品上市、商业化首例、重大功能更新",
+    "financing": "融资",
+    "m_and_a": "并购、剥离",
+    "partnership": "合作、授权、分销",
+    "commercial_milestone": "装机量、营收、关键商业里程碑",
+    "first_in_human": "首次人体使用/首例手术",
+    "trial_start": "试验注册或启动（含关键性、IDE 研究）",
+    "trial_result": "试验结果发布",
+    "trial_status_change": "试验状态变化（招募、完成、终止）",
+    "research": "学术研究（器械/技术相关）",
+    "review_or_guideline": "综述、共识、临床指南"
+  },
+  "specialties": [
+    "神经外科",
+    "骨科与脊柱",
+    "心血管与结构性心脏病",
+    "普外与腔镜",
+    "泌尿",
+    "妇科",
+    "胸外",
+    "耳鼻喉",
+    "眼科",
+    "口腔",
+    "整形",
+    "创面",
+    "整形与创面",
+    "麻醉与围术期",
+    "介入与血管",
+    "综合/跨专科"
+  ],
+  "topics": {
+    "ortho_spine": [
+      "骨科与脊柱"
+    ],
+    "neurosurgery": [
+      "神经外科"
+    ],
+    "cardio_interventional": [
+      "心血管与结构性心脏病",
+      "介入与血管",
+      "胸外"
+    ],
+    "general_mis": [
+      "普外与腔镜",
+      "耳鼻喉",
+      "整形与创面",
+      "麻醉与围术期"
+    ],
+    "uro_gyn": [
+      "泌尿",
+      "妇科"
+    ],
+    "general_uro_gyn": [
+      "普外与腔镜",
+      "耳鼻喉",
+      "创面",
+      "麻醉与围术期",
+      "泌尿",
+      "妇科"
+    ],
+    "ophthalmology": [
+      "眼科",
+      "口腔",
+      "整形"
+    ]
+  },
+  "technologies": [
+    "手术机器人",
+    "导航与术中影像",
+    "能量平台与消融",
+    "植入物与假体",
+    "神经调控",
+    "内镜与腔镜器械",
+    "吻合与闭合器械",
+    "影像/AI 软件",
+    "可视化与 AR/VR",
+    "监测与传感",
+    "生物材料",
+    "其他器械"
+  ],
+  "regions": [
+    "美国",
+    "欧洲",
+    "中国",
+    "日本",
+    "韩国",
+    "以色列",
+    "加拿大",
+    "澳大利亚",
+    "未知",
+    "其他",
+    "全球"
+  ],
+  "sponsorTypes": [
+    "企业发起",
+    "医院/学术发起·企业参与",
+    "医院/学术发起",
+    "政府/其他",
+    "不明"
+  ],
+  "topicQuality": {
+    "ortho_spine": {
+      "holdWhen": "neonatal care|neonatal hyperbilirubinemia|neonatal jaundice|phototherapy|physiotherapy alone|新生儿护理|新生儿黄疸|高胆红素血症|光照疗法",
+      "unless": "orthopa?edic surg|surgical fixation|arthroplasty|arthroscopy|implantation|骨科手术|外科固定|关节置换|关节镜|植入术",
+      "reason": "专题相关性待核：新生儿护理或理疗研究缺少骨科术式或植入器械进展"
+    },
+    "cardio_interventional": {
+      "holdWhen": "delirium|intermittent verticalization|间歇性直立化|pain bundle|risk scor(?:e|ing)|consumer wearables?|preterm infants|nursing care|calf muscle characteristics|谵妄|护理组合|风险评[分估]|消费级可穿戴|早产儿|病房护理|小腿肌肉特征",
+      "unless": "valve replacement|valve repair|stent implantation|transcatheter|catheter ablation|thrombectomy|pacemaker implantation|瓣膜置换|瓣膜修复|支架植入|经导管|导管消融|取栓|起搏器植入",
+      "reason": "专题相关性待核：常规风险评分、穿戴监测或护理缺少心血管器械干预进展"
+    },
+    "general_uro_gyn": {
+      "holdWhen": "progesterone responsiveness|hormone pill|assisted reproduction|diet counseling|continuous glucose monitor|激素药物|孕酮反应|辅助生殖|饮食咨询|连续血糖监测",
+      "unless": "laparoscop|hysteroscop|surgical robot|surgical procedure|uterine device|腹腔镜|宫腔镜|手术机器人|宫内节育器",
+      "reason": "专题相关性待核：药物与生活方式干预缺少直接外科技术证据"
+    },
+    "neurosurgery": {
+      "holdWhen": "cerebral palsy|rehabilitation|acupuncture|carotid monitor|ataxia|spastic paraplegia|physical therapy|motor recovery|limb recovery|gait parameters|insomnia|sleep quality|healthy adults|sleep disorders?|massage gun|digital behavioral therapy|exoskelet|cognitive remediation|脑瘫|针灸|颈动脉监测|康复|运动恢复|肢体恢复|失眠|睡眠质量|健康成人|按摩枪|外骨骼|认知训练",
+      "unless": "brain.computer|brain.machine|intracortical|cortical interface|\\bECoG\\b|\\bBCI\\b|neuroprosthe|stentrode|deep brain stimul|\\bDBS\\b|neurosurg|intracranial|craniotomy|epilepsy surgery|ultrasound ablation|\\bLITT\\b|implanted electrode|脑机接口|脑深部刺激|神经外科|颅内|开颅|植入电极|聚焦超声消融|癫痫手术",
+      "reason": "专题相关性待核：普通康复、睡眠干预等缺少神外器械或医疗 BCI 直接联系"
+    },
+    "ophthalmology": {
+      "holdWhen": "online information|readability|consensus on .*reporting|fluorescein angiography reporting|在线信息|可读性|造影报告.*共识|uveitis|faricimab|vabysmo|latanoprost|anti[- ]?VEGF|epidemiology|case report|knockout mice|population survey|skin cream|cosmetic ingredients?|toothbrush|fluoride|flouride|tooth discoloration|denture type|dental caries|caries removal|twin block|occlusal materials|dental hygiene|葡萄膜炎|法瑞西单抗|法瑞西珠单抗|拉坦前列素|抗血管内皮生长因子|流行病学|病例报告|敲除小鼠|护肤品|日化|牙刷|氟化物|牙齿变色|义齿类型|龋齿|龋病|咬合材料",
+      "unless": "first[- ]in[- ]human|novel (?:surgical|implant|device|keratoprosthesis|technique)|randomi[sz]ed.{0,35}trial|microshunt|drainage device|\\bMIGS\\b|intraoperative|surgical robot|surgical navigation|microneedling|laser resurfacing|dental implant placement|implant surgery|periodontal flap surgery|首次人体|新型(?:手术|植入物|器械)|种植手术|引流装置|手术机器人|手术导航|射频微针",
+      "reason": "专题相关性待核：单药、病例描述或口腔日常护理缺少直接外科技术证据"
+    }
+  },
+  "specialtyQuality": {
+    "眼科": {
+      "holdWhen": ".",
+      "unless": "surg(?:ery|ical)|pre[- ]?operative|intra[- ]?operative|post[- ]?operative|implant(?:s|ation|able|ed)?\\b|intraocular lens|lens exchange|\\bIOLs?\\b|pseudophak|microshunt|drainage (?:device|shunt)|phacoemulsification|\\bMIGS\\b|trabecul(?:ectomy|oplasty)|goniotomy|keratop(?:lasty|rosthesis)|vitrectomy|retinal (?:repair|reattachment)|scleral buckl|photocoagulation|\\bLASIK\\b|laser ablation|眼科手术|术前|术中|术后|植入|人工晶状体|屈光手术|引流装置|超声乳化|小梁切除|角膜移植|人工角膜|玻璃体切除|视网膜复位|激光光凝",
+      "reason": "眼科相关性待核：影像或诊断缺少手术规划、术中操作、植入器械或术后评估关联"
+    },
+    "口腔": {
+      "holdWhen": ".",
+      "unless": "dental implants?\\b|implant dentistry|implant (?:placement|insertion|surgery|navigation|osseointegration)|peri[- ]?implantitis|(?:oral|dental|periodontal|orthognathic|maxillofacial|flap|soft[- ]tissue) surg|surgical (?:guide|robot|navigation)|guided (?:bone regeneration|surgery)|ridge augmentation|bone grafting|sinus (?:lift|augmentation)|tooth extraction|种植牙|牙种植|口腔(?:种植|外科|手术)|牙科(?:植入|种植|手术|机器人|导航)|种植体植入|种植手术|种植导航|牙周翻瓣|颌面外科|正颌手术|引导骨再生|上颌窦提升|拔牙术",
+      "reason": "口腔相关性待核：缺少手术、术式导航、手术影像或种植体的直接证据"
+    },
+    "整形": {
+      "holdWhen": ".",
+      "unless": "plastic surgery|reconstructive surg|aesthetic surg|cosmetic surg|breast (?:implant|reconstruction|augmentation)|tissue expander|facelift|liposuction|rhinoplasty|microneedling|laser|radiofrequency|focused ultrasound|cryolipolysis|intense pulsed light|整形手术|整形外科|重建手术|乳房(?:重建|假体)|组织扩张器|吸脂|隆鼻|微针|激光|射频|聚焦超声|冷冻溶脂|强脉冲光",
+      "reason": "整形相关性待核：缺少整形重建、植入物或医用能量设备证据"
+    }
+  }
+}

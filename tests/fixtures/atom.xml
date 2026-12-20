@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Example</title>
+<link rel="self" href="https://example.com/atom.xml"/>
+<entry><title type="html">Company &amp;amp; Co raises $50M</title>
+<link rel="alternate" href="/news/raise"/><updated>2026-10-24T15:00:00-04:00</updated>
+<summary>Series B financing for a surgical robot.</summary></entry>
+</feed>

@@ -1,0 +1,50 @@
+{
+  "version": "2.2",
+  "pubmed": {
+    "ortho_spine": "(orthopedic*[tiab] OR orthopaedic*[tiab] OR spine[tiab] OR arthroplasty[tiab]) AND (robot*[tiab] OR navigation[tiab] OR implant*[tiab] OR device*[tiab]) AND (clinical trial[pt] OR randomized controlled trial[pt] OR feasibility[tiab])",
+    "neurosurgery": "(neurosurgery[tiab] OR brain[tiab] OR neurostimulation[tiab]) AND (robot*[tiab] OR navigation[tiab] OR implant*[tiab] OR device*[tiab]) AND (clinical trial[pt] OR randomized controlled trial[pt] OR feasibility[tiab])",
+    "cardio_interventional": "(cardiovascular[tiab] OR cardiac[tiab] OR vascular[tiab]) AND (catheter[tiab] OR stent[tiab] OR valve[tiab] OR device*[tiab]) AND (clinical trial[pt] OR randomized controlled trial[pt] OR feasibility[tiab])",
+    "general_uro_gyn": "((laparoscopic[tiab] OR endoscopic[tiab] OR general surgery[tiab]) AND (robot*[tiab] OR device*[tiab] OR stapler[tiab] OR ablation[tiab]) AND (clinical trial[pt] OR randomized controlled trial[pt] OR feasibility[tiab])) OR ((urology[tiab] OR prostate[tiab] OR gynecology[tiab] OR hysteroscopy[tiab]) AND (robot*[tiab] OR device*[tiab] OR implant*[tiab] OR endoscop*[tiab]) AND (clinical trial[pt] OR randomized controlled trial[pt] OR feasibility[tiab]))",
+    "ophthalmology": "(ophthalmolog*[tiab] OR cataract*[tiab] OR glaucoma[tiab] OR retina*[tiab] OR retinopathy[tiab] OR cornea*[tiab] OR macular degeneration[tiab]) AND (implant*[tiab] OR intraocular lens[tiab] OR phacoemulsification[tiab] OR vitrectomy[tiab] OR MIGS[tiab] OR microshunt[tiab] OR keratoplasty[tiab] OR ((surg*[tiab] OR preoperative[tiab] OR intraoperative[tiab] OR postoperative[tiab]) AND (device*[tiab] OR navigation[tiab] OR laser*[tiab] OR imaging[tiab] OR optical coherence tomography[tiab] OR fundus photograph*[tiab] OR artificial intelligence[tiab])))"
+  },
+  "ctgovConditions": {
+    "ortho_spine": "osteoarthritis OR spine OR fracture",
+    "neurosurgery": "brain OR neurosurgery OR Parkinson Disease",
+    "cardio_interventional": "heart disease OR cardiovascular disease",
+    "general_uro_gyn": "hernia OR colorectal cancer OR obesity OR prostate cancer OR urinary incontinence OR uterine disease",
+    "ophthalmology": "cataract OR glaucoma OR retinal disease OR corneal disease OR macular degeneration"
+  },
+  "pubmedBranches": {
+    "neurosurgery": {
+      "bci_clinical": "(\"brain-computer interface\"[tiab] OR \"brain-machine interface\"[tiab] OR intracortical[tiab] OR \"cortical interface\"[tiab] OR ECoG[tiab] OR neuroprosthe*[tiab]) AND (paralysis[tiab] OR ALS[tiab] OR aphasia[tiab] OR stroke[tiab] OR communication[tiab] OR \"motor control\"[tiab] OR \"sensory restoration\"[tiab]) AND (implant*[tiab] OR device*[tiab] OR interface[tiab] OR feasibility[tiab])",
+      "bci_translation": "(\"brain-computer interface\"[tiab] OR \"brain-machine interface\"[tiab] OR intracortical[tiab] OR \"cortical interface\"[tiab] OR neuroprosthe*[tiab]) AND (clinical[tiab] OR patient*[tiab] OR human[tiab] OR medical[tiab]) AND (device*[tiab] OR implant*[tiab] OR interface[tiab])"
+    },
+    "ophthalmology": {
+      "oral_surgery": "(dental implant*[tiab] OR implant dentistry[tiab] OR oral surgery[tiab] OR maxillofacial surgery[tiab] OR alveolar ridge[tiab]) AND (robot*[tiab] OR navigation[tiab] OR guided surgery[tiab] OR intraoral scan*[tiab] OR CBCT[tiab] OR surgical guide*[tiab] OR bone graft*[tiab] OR clinical trial[pt])",
+      "plastic_surgery": "(plastic surgery[tiab] OR aesthetic surgery[tiab] OR breast reconstruction[tiab] OR breast augmentation[tiab] OR body contouring[tiab] OR skin resurfacing[tiab] OR facial rejuvenation[tiab] OR acne scar*[tiab]) AND (device*[tiab] OR implant*[tiab] OR laser*[tiab] OR radiofrequency[tiab] OR microneedling[tiab] OR focused ultrasound[tiab] OR tissue expander*[tiab])"
+    }
+  },
+  "ctgovConditionsBranches": {
+    "neurosurgery": {
+      "bci_device": {
+        "condition": "paralysis OR amyotrophic lateral sclerosis OR aphasia OR stroke",
+        "intervention": "brain computer interface OR brain machine interface OR intracortical OR cortical interface OR neural interface"
+      }
+    },
+    "ophthalmology": {
+      "oral_surgery": {
+        "condition": "periodontal OR dental OR edentulous OR maxillofacial",
+        "intervention": ""
+      },
+      "plastic_surgery": {
+        "condition": "liposuction OR mammaplasty OR rhinoplasty OR aesthetic OR breast reconstruction OR facelift",
+        "intervention": ""
+      }
+    }
+  },
+  "specialtyByBranch": {
+    "ophthalmology": "眼科",
+    "ophthalmology:oral_surgery": "口腔",
+    "ophthalmology:plastic_surgery": "整形"
+  }
+}

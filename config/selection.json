@@ -1,23 +1,38 @@
 {
-  "$comment": "入选门槛与日报规格。门槛起点沿用 AIHOT；运行一周后用反馈校准（D-009：暂不自动调整）。所有时间为北京时间。",
+  "$comment": "入选门槛、出刊范围与日报规格。所有时间为北京时间。出刊范围见 src/compose/scope.ts（D-013）：日常收录上一期出刊之后新采集、且发布时间不早于上一期出刊前 startGraceHours 小时（只有日期的不早于前 dateOnlyGraceDays 天）的条目；第一期或停机超过 catchUpHours 时进入补追期。门槛起点沿用 AIHOT，运行一周后用反馈校准（D-009）。writeFloor：平均分达到它就写中文文案，可作为快讯或补位。",
   "version": "0.1",
   "timezone": "Asia/Shanghai",
   "edition": {
-    "publishAt": "08:30",
-    "windowEnd": "08:00",
-    "windowHours": 24,
-    "checkEveryMinutes": 30
+    "weekdays": [1, 2, 3, 4, 5],
+    "draftOnlyDays": ["2026-11-21", "2026-11-22"],
+    "publishAt": "07:45",
+    "checkEveryMinutes": 30,
+    "collectEveryHours": 2,
+    "prePublishMinutes": 60,
+    "startGraceHours": 6,
+    "dateOnlyGraceDays": 1,
+    "catchUpHours": 72
   },
-  "thresholds": { "T1": 60, "T1_5": 65, "T2": 76 },
+  "thresholds": {
+    "T1": 60,
+    "T1_5": 65,
+    "T2": 76
+  },
   "writeFloor": 50,
   "report": {
+    "title": "外科器械日报",
     "headline": 1,
     "bodyMin": 8,
     "bodyMax": 12,
     "maxPerSourceInBody": 2,
     "flashMax": 10,
     "repeatWindowDays": 7,
-    "sections": ["regulatory", "product_business", "clinical_trial", "research"]
+    "sections": [
+      "regulatory",
+      "product_business",
+      "clinical_trial",
+      "research"
+    ]
   },
   "budget": {
     "maxLlmCallsPerDay": 1500,
