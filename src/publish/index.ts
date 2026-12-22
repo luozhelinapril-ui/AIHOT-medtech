@@ -6,7 +6,8 @@ import { log } from "../lib/log.ts";
 import { paths } from "../lib/paths.ts";
 import { sha256, shortHash, stableJson } from "../lib/ids.ts";
 import type { Edition } from "../compose/index.ts";
-import { buildArticle, previewPage, type WechatStyle } from "./wechat-html.ts";
+import { isSpecialty, readSpecialty } from "../lib/specialty.ts";
+import { buildArticle, buildSpecialtyArticle, previewPage, type WechatStyle } from "./wechat-html.ts";
 import { addDraft, deleteDraft, proxyProblem, uploadPermanentImage } from "./wechat-api.ts";
 import { readFileSync, existsSync } from "node:fs";
 
@@ -99,8 +100,8 @@ export function readEdition(day: string): Edition {
  */
 export async function publishDraft(day: string, opts: { dryRun?: boolean; force?: boolean } = {}): Promise<PublishRow> {
   const cfg = loadPublishConfig();
-  const ed = readEdition(day);
-  const article = buildArticle(ed, cfg.wechat);
+  const ed = isSpecialty(day) ? null : readEdition(day);
+  const article = ed ? buildArticle(ed, cfg.wechat) : buildSpecialtyArticle(readSpecialty(day), cfg.wechat);
   writeText(previewFile(day), previewPage(article));
   const prev = publishRow(day);
   const base: PublishRow = { day, status: "failed", attempts: (prev?.day === day && prev.status !== "drafted" ? prev.attempts : 0) };
@@ -109,7 +110,7 @@ export async function publishDraft(day: string, opts: { dryRun?: boolean; force?
     log.info(`[publish] 预览已生成（未连接微信）：${previewFile(day)}｜标题：${article.title}｜正文 ${article.content.length} 字符`);
     return prev ?? { ...base, status: "skipped", title: article.title };
   }
-  const empty = !ed.headline && ed.flash.length === 0;
+  const empty = ed && !ed.headline && ed.flash.length === 0;
   if (empty) {
     const row: PublishRow = { ...base, status: "skipped", lastError: "这一期没有内容，不放草稿", lastAttemptAt: new Date().toISOString() };
     saveRow(row);

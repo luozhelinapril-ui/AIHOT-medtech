@@ -4,6 +4,9 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { connect } from "node:net";
 import { execFileSync } from "node:child_process";
+import { isSpecialty, production, schedule } from "../lib/specialty.ts";
+import { loadPublishConfig, publishRow, wechatDelivery } from "../publish/index.ts";
+import { specialtyStatus } from "./specialty.ts";
 import { loadSources } from "../lib/config.ts";
 import { readJson, readJsonl } from "../lib/jsonl.ts";
 import { paths } from "../lib/paths.ts";
@@ -95,8 +98,10 @@ export async function doctor(opts: { net?: boolean } = {}): Promise<number> {
   // 环境
   const major = Number(process.versions.node.split(".")[0]);
   add(major >= 24 ? { level: "ok", title: `Node ${process.version}` } : { level: "warn", title: `Node ${process.version}（需要 24 以上；在 Mac Mini 上运行时应为 24）` });
-  add(emailHealth(bjDay()));
-  {
+  const today = bjDay();
+  const specialty = isSpecialty(today);
+  if (!specialty) {
+    add(emailHealth(today));
     const ib = inboxStatus();
     add(ib.lastError ? { level: "warn", title: "读邮件回复失败（反馈收不到）", detail: ib.lastError.slice(0, 200) }
       : { level: "ok", title: `邮件回复：${ib.lastCheckAt ? `上次查看 ${bjClock(new Date(ib.lastCheckAt))}（北京时间）` : "还没查过（随下一轮采集查看）"}` });
@@ -105,7 +110,7 @@ export async function doctor(opts: { net?: boolean } = {}): Promise<number> {
   const proxy = process.env.HTTPS_PROXY ?? process.env.https_proxy;
   // 只显示主机和端口：代理地址里可能带账号密码
   const shown = (u: URL) => `${u.hostname.length > 40 ? `${u.hostname.slice(0, 40)}…` : u.hostname}:${u.port || 80}`;
-  if (!proxy) add({ level: "warn", title: "没有设置 HTTPS_PROXY：这台 Mac Mini 直连海外信源大多超时" });
+  if (!proxy) add({ level: "warn", title: "未设置 HTTPS_PROXY，请留意海外信源连接情况" });
   else if (opts.net) {
     const u = new URL(proxy);
     const ok = await tcpReachable(u.hostname, Number(u.port || 80));
@@ -127,31 +132,53 @@ export async function doctor(opts: { net?: boolean } = {}): Promise<number> {
     add({ level: "ok", title: `过去 24 小时 tick ${ticks24} 次（正常约 48 次）` });
   }
 
-  // 出刊
-  const eds = listEditions();
-  const latest = eds.at(-1);
-  add(latest ? { level: "ok", title: `最近一期：${latest.day}（出刊于北京时间 ${bj(latest.generatedAt)}），共 ${eds.length} 期` } : { level: "warn", title: "还没有出过刊" });
-  const scope = editionScope(new Date());
-  add({ level: "ok", title: `下一期范围：${scope.mode === "daily" ? "日常" : "补追期"}，收录 ${bj(scope.discoveryFrom)} 之后新采集的条目` });
-
-  // 信源
-  const health = recentHealth(2);
-  for (const s of loadSources().filter((x) => x.status !== "paused")) {
-    const rows = health.filter((h) => h.sourceId === s.id);
-    const lastRow = rows.at(-1);
-    if (!lastRow) { add({ level: s.status === "probe" ? "ok" : "warn", title: `信源 ${s.name}：两天内没有采集记录` }); continue; }
-    const fails = consecutiveFailures(health, s.id);
-    const added = rows.reduce((a, r) => a + r.new, 0);
-    const level: Level = s.status === "probe" ? "ok" : fails >= ops.alerts.sourceFailRuns ? "error" : fails > 0 ? "warn" : "ok";
-    add({ level, title: `信源 ${s.name}（${s.status}）：${fails ? `连续失败 ${fails} 次` : "正常"}，两天新增 ${added} 条`, detail: fails ? lastRow.errors[0]?.slice(0, 140) : undefined });
+  const { specialtyFrom: from, threePartFrom } = production();
+  if (from) {
+    const cfg = loadPublishConfig();
+    const when = schedule(specialty ? today : from);
+    const ready = cfg.wechat.enabled && existsSync(join(paths.root, cfg.wechat.cover));
+    add({ level: ready ? "ok" : "error", title: `专科自 ${from} 接管，${threePartFrom ? threePartFrom + " 起三段式，" : ""}${when.cutoff} 截稿，公众号草稿${ready ? "已启用" : "未启用或缺封面"}` });
+    try {
+      execFileSync(process.execPath, ["src/run.ts", "validate", ...(threePartFrom ? ["--three-part"] : [])], {cwd: join(paths.root, "specialty"), stdio: "pipe"});
+      add({ level: "ok", title: "专科 CLI 与配置校验通过" });
+    } catch { add({ level: "error", title: "专科配置或依赖异常，请检查 npm run specialty -- validate" }); }
   }
+  if (specialty) {
+    const row = publishRow(today);
+    const overdue = schedule(today).topic && bjClock() >= wechatDelivery().sendAt && row?.status !== "drafted";
+    const latest = runs.filter(r => r.cmd === "tick" && bjDay(new Date(r.startedAt)) === today && r.steps.length).at(-1);
+    const state = specialtyStatus(today);
+    const sources = readJson<{sources: {sourceId: string; status: string}[]} | null>(
+      join(paths.root, "specialty/data/health", today, "latest.json"), null);
+    const failures = sources?.sources.filter(s => ["blocked", "error"].includes(s.status)) ?? [];
+    if (failures.length) add({ level: "warn", title: "专科采集失败或受阻：" + failures.map(s => s.sourceId).join("、") });
+    add({ level: overdue || row?.status === "failed" || latest?.ok === false ? "error" : "ok", title: state, detail: latest?.error });
+  } else {
+    // 出刊
+    const eds = listEditions();
+    const latest = eds.at(-1);
+    add(latest ? { level: "ok", title: `最近一期：${latest.day}（出刊于北京时间 ${bj(latest.generatedAt)}），共 ${eds.length} 期` } : { level: "warn", title: "还没有出过刊" });
+    const scope = editionScope(new Date());
+    add({ level: "ok", title: `general 范围：${scope.mode === "daily" ? "日常" : "补追期"}，收录 ${bj(scope.discoveryFrom)} 之后新采集的条目` });
 
-  // 告警
-  const alerts = computeAlerts();
-  if (alerts.length === 0) add({ level: "ok", title: "没有告警" });
-  for (const a of alerts) add({ level: a.level, title: `告警：${a.message}` });
+    // 信源
+    const health = recentHealth(2);
+    for (const s of loadSources().filter((x) => x.status !== "paused")) {
+      const rows = health.filter((h) => h.sourceId === s.id);
+      const lastRow = rows.at(-1);
+      if (!lastRow) { add({ level: s.status === "probe" ? "ok" : "warn", title: `信源 ${s.name}：两天内没有采集记录` }); continue; }
+      const fails = consecutiveFailures(health, s.id);
+      const added = rows.reduce((a, r) => a + r.new, 0);
+      const level: Level = s.status === "probe" ? "ok" : fails >= ops.alerts.sourceFailRuns ? "error" : fails > 0 ? "warn" : "ok";
+      add({ level, title: `信源 ${s.name}（${s.status}）：${fails ? `连续失败 ${fails} 次` : "正常"}，两天新增 ${added} 条`, detail: fails ? lastRow.errors[0]?.slice(0, 140) : undefined });
+    }
 
-  // 数据完整性
+    // 告警
+    const alerts = computeAlerts();
+    if (alerts.length === 0) add({ level: "ok", title: "没有告警" });
+    for (const a of alerts) add({ level: a.level, title: `告警：${a.message}` });
+
+  }
   for (const c of checkIntegrity()) add(c);
 
   // git 与磁盘

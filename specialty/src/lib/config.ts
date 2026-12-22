@@ -89,6 +89,7 @@ export interface ModelsConfig {
 }
 
 export interface LoadedConfig {
+  threePart?: { general: number; specialty: number; flash: number };
   calendar: Calendar;
   sources: SourceConfig[];
   queries: Queries;
@@ -101,7 +102,7 @@ export interface LoadedConfig {
   depthPrompts?: { write: string; check: string; format: { lead: string; story: string; compress: string } };
 }
 
-export async function loadConfig(): Promise<LoadedConfig> {
+export async function loadConfig(threePartMode = false): Promise<LoadedConfig> {
   const CONFIG_DIR = process.env.AIHOT_CONFIG_DIR ?? "config";
   const read = async (name: string): Promise<string> => readFile(path.join(CONFIG_DIR, `${name}.json`), "utf8");
   const [calendarText, sourcesText, queriesText, selectionText, taxonomyText, watchlistText, modelsText] = await Promise.all(
@@ -124,6 +125,16 @@ export async function loadConfig(): Promise<LoadedConfig> {
     watchlist: sha256(watchlistText),
     models: sha256(modelsText)
   };
+  let threePart: LoadedConfig["threePart"];
+  if (threePartMode) {
+    const layout = await read("three-part");
+    const limits = JSON.parse(layout);
+    if (!selection.report.mobile.depth || ![limits.general, limits.specialty, limits.flash].every(n => Number.isSafeInteger(n) && n > 0)) {
+      throw new Error("三段式需要深度核验和有效的分栏上限");
+    }
+    threePart = limits;
+    hashes.threePart = sha256(layout);
+  }
   let depthPrompts: LoadedConfig["depthPrompts"];
   if (selection.report.mobile?.depth) {
     const prompt = (name: string) => readFile(path.join(CONFIG_DIR, "..", "prompts", name), "utf8");
@@ -132,7 +143,7 @@ export async function loadConfig(): Promise<LoadedConfig> {
     depthPrompts = { write: await prompt("mobile-depth.md"), check: await prompt("verify-depth.md"), format };
     hashes.depthPrompts = sha256(stableStringify(depthPrompts));
   }
-  return { calendar, sources, queries, selection, taxonomy, watchlist, models, hashes, depthPrompts, configHash: sha256(stableStringify(hashes)) };
+  return { threePart, calendar, sources, queries, selection, taxonomy, watchlist, models, hashes, depthPrompts, configHash: sha256(stableStringify(hashes)) };
 }
 
 export function validate(config: Omit<LoadedConfig, "hashes" | "configHash">): void {

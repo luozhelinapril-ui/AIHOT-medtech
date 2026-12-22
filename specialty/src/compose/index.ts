@@ -15,6 +15,7 @@ import { numberTokens } from "../judge/evidence.ts";
 import { depthContext, depthErrors, sourceFor, type SourceCheck, type DepthContext } from "../judge/depth-evidence.ts";
 import { briefErrors } from "../judge/brief-check.ts";
 import { archivedBriefKey, briefKey, extractBrief, publishable, type BriefRecord } from "../lib/brief.ts";
+import { threePartSections } from "./three-part.ts";
 import { highlightIds } from "./highlights.ts";
 import { columns, dailyWindows, indexedAt, placement, itemHints, needsJudgment } from "./daily.ts";
 import { inferItemEventType, inferSpecialties, inferEventType, inferTechnologies, inferTopics, sectionOf } from "../judge/prefilter.ts";
@@ -47,6 +48,7 @@ export interface Candidate {
 }
 
 export interface BuildOptions {
+  production?: boolean;
   issueDate?: string;
   snapshot?: string;
   week: string;
@@ -65,6 +67,7 @@ export interface HealthRow {
 }
 
 export interface BuildResult {
+  threePartProduction?: boolean;
   editions: Edition[];
   events: EventRecord[];
   publishRecords: PublishRecord[];
@@ -313,6 +316,10 @@ function verificationAudit(editions: Edition[], result: BuildResult) {
   }));
 }
 
+function publishedItems(edition: Edition) {
+  return edition.layout === "three-part" ? edition.items.filter(i => edition.highlightIds?.includes(i.itemId)) : edition.items;
+}
+
 function internalMarkdown(edition: Edition, candidates: Candidate[], health: Array<{ sourceId: string; status: string; parsed: number; validDates: number; pagination: { pages: number; complete: boolean; truncated: boolean; reason?: string }; error?: string }>, config: LoadedConfig): string {
   const inWindow = candidates.filter((candidate) => relevant(candidate, edition, config));
   const lines = [
@@ -321,7 +328,9 @@ function internalMarkdown(edition: Edition, candidates: Candidate[], health: Arr
     `- 窗口：${edition.windowStart} → ${edition.windowEnd}`,
     `- 内容状态：${edition.contentStatus}`,
     `- 健康状态：${edition.healthStatus}`,
-    `- 候选：${inWindow.length}；入选正文：${edition.items.length}；快讯：${edition.flash.length}`,
+    edition.layout === "three-part"
+      ? `- 候选：${inWindow.length}；${edition.sections.map(s => s.name + " " + s.itemIds.length).join(" · ")}`
+      : `- 候选：${inWindow.length}；入选正文：${edition.items.length}；快讯：${edition.flash.length}`,
     `- 配置哈希：${edition.configHash}`,
     `- 输入哈希：${edition.inputHash}`,
     `- 判断版本：${edition.judgmentVersion}`,
@@ -331,12 +340,13 @@ function internalMarkdown(edition: Edition, candidates: Candidate[], health: Arr
   ];
   if (edition.blockedReasons.length) lines.push("## 降级/阻塞原因", "", ...edition.blockedReasons.map((reason) => `- ${reason}`), "");
   lines.push("## 入选条目与分数", "", "| 条目 | 分数 | 门槛 | 信源 | 事件 |", "|---|---:|---:|---|---|");
-  for (const item of edition.items) {
+  const printed = publishedItems(edition);
+  for (const item of printed) {
     const candidate = inWindow.find((entry) => entry.itemId === item.itemId);
     lines.push(`| ${item.title.slice(0, 40)} | ${item.score} | ${candidate?.threshold ?? ""} | ${item.sourceName} | ${item.eventId} v${item.eventVersion} |`);
   }
   lines.push("", "## 落选/待处理（含原因分类）", "", "| 条目 | 状态 | 分数 | 原因 |", "|---|---|---:|---|");
-  for (const candidate of inWindow.filter((entry) => !edition.items.some((item) => item.itemId === entry.itemId)).slice(0, 30)) {
+  for (const candidate of inWindow.filter((entry) => !printed.some((item) => item.itemId === entry.itemId)).slice(0, 30)) {
     lines.push(`| ${candidate.title.slice(0, 40)} | ${candidate.status} | ${candidate.score} | ${candidate.failure ?? (candidate.score < candidate.threshold ? "③ 打分未到门槛" : "")} |`);
   }
   lines.push("", "## 信源健康", "", "| 信源 | 状态 | 解析数 | 有效日期 | 分页 | 故障 |", "|---|---|---:|---:|---|---|");
@@ -359,7 +369,7 @@ function sourcesMarkdown(edition: Edition, health: HealthRow[], config: LoadedCo
     if (!source) continue;
     const row = health.find((entry) => entry.sourceId === topicSourceId);
     const judged = inWindow.filter((candidate) => candidate.sourceId === topicSourceId);
-    const bodyItems = edition.items.filter((item) => item.sourceId === topicSourceId);
+    const bodyItems = publishedItems(edition).filter(item => item.sourceId === topicSourceId && !edition.flash.some(f => f.itemId === item.itemId));
     const flashItems = edition.flash.filter((flash) => judged.some((candidate) => candidate.itemId === flash.itemId));
     lines.push(`| ${source.id} | ${source.lang} | ${source.kind} | ${judged.length} | ${bodyItems.length} | ${flashItems.length} | ${row?.status ?? (source.status === "active" ? "未运行" : source.status)}${row?.pagination.truncated ? "/截断" : ""} | ${bodyItems[0]?.title.slice(0, 30) ?? ""} |`);
   }
@@ -369,6 +379,7 @@ function sourcesMarkdown(edition: Edition, health: HealthRow[], config: LoadedCo
 
 export async function buildEditions(options: BuildOptions): Promise<BuildResult> {
   const { week, config, source, replay } = options;
+  if (config.threePart && (!options.issueDate || replay || source !== "live")) throw new Error("三段式需要单日归档");
   const { candidates, health, unjudged } = await loadCandidates(options);
   const briefs = new Map<string, BriefRecord>();
   const legacy = config.selection.report.mobile.archivedV23;
@@ -478,7 +489,6 @@ export async function buildEditions(options: BuildOptions): Promise<BuildResult>
     const selectedItems = selected.map((entry) => entry.item);
     for (const entry of selected) {
       const record = tentativeRecords.get(entry.item.eventId);
-      if (record) eventRecords.push(record);
       // 同日、同一交易的次来源可能明确写了标的所在地。保留出处，绝不将其作为销售地。
       if (record && entry.item.region === "未知" && ["m_and_a", "financing"].includes(entry.item.eventType ?? "")) {
         const confirmed = record.itemIds.map(id => byId.get(id)).filter(c => c?.market?.basis === "交易标的");
@@ -490,11 +500,10 @@ export async function buildEditions(options: BuildOptions): Promise<BuildResult>
           entry.item.marketSource = other.url;
         }
       }
-      publishRecords.push({ issueId: `${issueDate}__${topicId}`, issueDate, topicId, eventId: entry.item.eventId, version: entry.version, itemId: entry.item.itemId, publishedAt: new Date().toISOString() });
-      publishedThisRun.add(`${entry.item.eventId}|${entry.version}`);
     }
     const contentStatus: Edition["contentStatus"] = selectedItems.length ? "ready" : "no_qualifying_items";
-    const plan = highlightIds(selectedItems, topicId, byId, config.selection.report);
+    const parts = config.threePart && threePartSections(selectedItems, config);
+    const plan = parts ? parts.flatMap(s => s.itemIds) : highlightIds(selectedItems, topicId, byId, config.selection.report);
     const briefModels = new Set<string>();
     const limits = config.selection.report.mobile;
     const featured: string[] = [];
@@ -526,7 +535,7 @@ export async function buildEditions(options: BuildOptions): Promise<BuildResult>
         verifiedIds.add(id);
         copy = record.brief;
         const length = Array.from(copy.title + copy.body).length;
-        if (visibleChars + length > limits.depth.maxIssueChars) continue;
+        if (!parts && visibleChars + length > limits.depth.maxIssueChars) continue;
         visibleChars += length;
       } else {
         record = briefs.get(briefKey(item, limits));
@@ -538,6 +547,14 @@ export async function buildEditions(options: BuildOptions): Promise<BuildResult>
       item.brief = copy;
       featured.push(id);
       if (record) briefModels.add(record.model);
+    }
+    // 三段式跨科取材，未实际刊登的事件仍可在后续专科日入选。样稿不提交记忆。
+    for (const entry of selected) {
+      if (parts && (!options.production || !featured.includes(entry.item.itemId))) continue;
+      const record = tentativeRecords.get(entry.item.eventId);
+      if (record) eventRecords.push(record);
+      publishRecords.push({ issueId: `${issueDate}__${topicId}`, issueDate, topicId, eventId: entry.item.eventId, version: entry.version, itemId: entry.item.itemId, publishedAt: new Date().toISOString() });
+      publishedThisRun.add(`${entry.item.eventId}|${entry.version}`);
     }
     const headline = featured[0];
     const lead = selectedItems.find(i => i.itemId === headline);
@@ -576,21 +593,25 @@ export async function buildEditions(options: BuildOptions): Promise<BuildResult>
     if (criticalFailed.length >= 2) healthStatus = "blocked";
     else if (!config.selection.coverage.coreSourcesValidated || blockedSources.some((row) => criticalIds.includes(row.sourceId)) || truncated.some((row) => criticalIds.includes(row.sourceId)) || source === "pilot" || criticalMissing.length || criticalFailed.length || !topicCandidates.length || pendingCount) healthStatus = "degraded";
 
-    const sections = config.selection.report.sections.map((sectionId) => ({
+    const sections = parts ? parts.map(s => ({ ...s, itemIds: s.itemIds.filter(id => featured.includes(id)) })) : config.selection.report.sections.map((sectionId) => ({
       id: sectionId,
       name: columns[sectionId] ?? config.taxonomy.sections[sectionId]?.name ?? sectionId,
       itemIds: selectedItems.filter((item) => (columns[sectionId] ? item.placement : item.section) === sectionId).map((item) => item.itemId)
     }));
     const placed = new Set(sections.flatMap((section) => section.itemIds));
-    for (const item of selectedItems) if (!placed.has(item.itemId)) sections[sections.length - 1].itemIds.push(item.itemId);
+    if (!parts) for (const item of selectedItems) if (!placed.has(item.itemId)) sections[sections.length - 1].itemIds.push(item.itemId);
 
-    const flash: Edition["flash"] = [];
+    const flash: Edition["flash"] = (parts ? sections.find(s => s.id === "flash")!.itemIds : []).map(itemId => {
+      const item = selectedItems.find(i => i.itemId === itemId)!;
+      return { itemId, title: item.brief!.title, url: item.url };
+    });
 
     const verification = limits.depth && plan.map(id => [id, depthContexts.get(id)?.key, verifiedIds.has(id)]);
     const inputHash = sha256(stableStringify({ week, issueDate, topicId, window, selectedItems, healthStatus, blockedReasons, headline, plan, featured,
-      ...(verification && { verification }) }));
+      ...(parts && { sections }), ...(verification && { verification }) }));
     const modelIds = [...new Set(selected.flatMap((entry) => Object.values(candidates.find((candidate) => candidate.itemId === entry.item.itemId)?.judgment.models ?? {})))].filter(Boolean);
     const edition: Edition = {
+      ...(parts && { layout: "three-part" as const }),
       issueId: `${issueDate}__${topicId}`,
       issueDate,
       topicId,
@@ -631,10 +652,16 @@ export async function buildEditions(options: BuildOptions): Promise<BuildResult>
   const runId = shortHash(stableStringify({ week, mode: replay ? "replay" : "live", config: config.hashes, inputHash, snapshotHash }));
 
   // 只有 live 出版才推进出版记忆；replay 不得修改正式状态。
-  return { editions, events: eventRecords, publishRecords, candidates, health, healthByDay, unjudged, mergedEvents, depthContexts, verifiedIds, runId, inputHash };
+  return { editions, threePartProduction: !!(config.threePart && options.production), events: eventRecords, publishRecords, candidates, health, healthByDay, unjudged, mergedEvents, depthContexts, verifiedIds, runId, inputHash };
 }
 
 export async function publishLive(result: BuildResult, config: LoadedConfig, root = "daily-feed"): Promise<string[]> {
+  if (config.threePart || result.editions.some(e => e.layout === "three-part")) {
+    const [ed] = result.editions;
+    if (!config.threePart || !result.threePartProduction || result.editions.length !== 1 ||
+        ed.layout !== "three-part" || ed.replay || ed.runMode !== "live" || !ed.highlightIds?.length ||
+        !ed.highlightIds.every(id => result.verifiedIds?.has(id))) throw new Error("三段式样稿禁止正式出版");
+  }
   const written: string[] = [];
   for (const edition of result.editions) {
     const year = edition.issueDate.slice(0, 4);
@@ -671,9 +698,10 @@ export async function publishLive(result: BuildResult, config: LoadedConfig, roo
     if (config.selection.report.mobile.depth) {
       await writeJsonAtomic(path.join(stage, "internal", "verification.json"), verificationAudit([edition], result));
     }
-    const misses = result.candidates.filter(c => relevant(c, edition, config) && !edition.itemIds.includes(c.itemId));
+    const printed = new Set(publishedItems(edition).map(item => item.itemId));
+    const misses = result.candidates.filter(c => relevant(c, edition, config) && !printed.has(c.itemId));
     await writeTextAtomic(path.join(stage, "internal", "misses.md"), "# 窗口内已判未入正文条目\n\n外部基准未提供，真实漏报数量未知。\n\n" +
-      misses.map(c => `- ${c.itemId} · ${c.status} · ${c.score} · ${c.failure ?? "栏目或重复事件"} · ${c.title}`).join("\n") + "\n");
+      misses.map(c => `- ${c.itemId} · ${c.status} · ${c.score} · ${c.failure ?? (edition.itemIds.includes(c.itemId) ? "分栏上限或短稿未通过核验" : "栏目或重复事件")} · ${c.title}`).join("\n") + "\n");
     const complete = {
       issueId: edition.issueId, windowStart: edition.windowStart, windowEnd: edition.windowEnd, runId: result.runId,
       revisionOf: finalDir === originalDir ? undefined : originalDir,

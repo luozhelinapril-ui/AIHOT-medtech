@@ -1,8 +1,8 @@
 # AIHOT-MedTech
 
-general 在工作日北京时间 07:45 出刊。原有 `tick`、`daily`、公众号草稿和邮件命令保持原用法。
+北京时间 2026-12-23 起，[工作日日报](specialty/README.md) 按综合动态、专科信息、快讯三段出刊。00:00 和 07:30 后各预处理一次，08:00 截稿后自动放公众号草稿，09:00 人工确认群发。周末只采集和判断。general 保留作回退。
 
-[专科日报②](specialty/README.md) 在 `specialty/` 独立运行，北京时间 08:00 截稿。首次运行先执行 `npm run specialty:setup`，再执行 `npm run specialty:check`。手动命令 `npm run specialty:daily` 会采集和调用模型，只生成本地刊物。专科未接入 general 调度或外发。
+首次安装运行 `npm run specialty:setup`，再运行 `npm run specialty:check`。正式调度用 `npm run tick`。手动 `npm run daily` 在截稿前只准备，截稿后出刊，不投递。两者都可能调用模型。查看当日进度用 `npm run status`，草稿预览用 `npm run publish -- --dry-run`。
 
 - 架构：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - 决策记录：[docs/DECISIONS.md](docs/DECISIONS.md)
@@ -37,7 +37,7 @@ zsh ops/install-launchd.sh             # 安装：每 30 分钟运行一次 npm 
 zsh ops/install-launchd.sh uninstall   # 卸载
 ```
 
-`tick` 每 2 小时采集并判断一轮；工作日北京时间 07:45 出刊。公开版忽略运行数据，备份需在本机单独管理。每次运行都记在 `data/runs/`，用 `npm run doctor` 查看。
+`tick` 每 2 小时采集并判断一轮；工作日北京时间 08:00 截稿后编排。公开版忽略运行数据，备份需在本机单独管理。每次运行都记在 `data/runs/`，用 `npm run doctor` 查看。
 
 ## 常用命令
 

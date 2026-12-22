@@ -1,15 +1,27 @@
-Reality version: W14 | Last verified: 2026-12-20 by Codex
+Reality version: W19 | Last verified: 2026-12-22 by Codex
 
 # AIHOT-MedTech 架构 v0.2
+
+专科预筛检查药物信号时先归一化 FDA 英文全称。此前预筛拦截的条目在再次参与判断时按当前规则复查，可放行者进入常规评分。
+
+## 三段式出刊与预览
+
+北京时间 2026-12-23 起，预处理、截稿编排和漏跑补生成都按 `config/production.json` 中的 `threePartFrom` 启用三段式。先归并事件，依次编排综合动态、当日专科信息和快讯。三栏上限分别为 5、7、10 条，配置见 `specialty/config/three-part.json`。综合动态沿用专科流程的来源和评分。空栏省略，短稿缺少核验则不刊。正式三段式只将实际入刊事件写入出版记忆。交接校验三栏顺序、快讯清单和连续编号。
+
+三段式公众号开篇方框在栏目条数下方按专科日历显示工作日排班，使用 12px 灰字。
+
+用 `node specialty/scripts/preview-three-part.ts 2026-12-22` 从已核验稿件生成带原文链接的 HTML、Markdown 和纯文本。输出位于 `specialty/reports/three-part/日期/运行编号/`，不走正式发布。见[专科架构](../specialty/docs/ARCHITECTURE.md)。
 
 本文只描述**当前的系统**。每一波改了什么见 `CHANGELOG.md`，为什么这样定见 `DECISIONS.md`。
 标注“规划中（Wn）”的部分还没有实现。
 
 ## 两版日报的运行边界
 
-根目录的 `src/`、`config/`、`prompts/`、`data/` 和 `daily-feed/` 属于 general。下文描述 general。调度、自动备份与外发只运行原有命令。
+根目录的 `src/run.ts` 按北京日期和 `config/production.json` 选择唯一流程。2026-12-22 起，`src/ops/specialty.ts` 通过子进程运行专科流程。12 月 22 日期次保留②。沿用根目录 .env、30 分钟 tick 和公众号草稿接口。专科使用独立预算、缓存和出版记忆，见[专科架构](../specialty/docs/ARCHITECTURE.md)。
 
-专科的入口是 `npm run specialty -- <命令>`。Node 读取根目录的 `.env`，CLI 将工作目录固定在 `specialty/`，显式传入的输入路径仍以调用目录为准。依赖、配置、判断、预算、锁、缓存、发布记忆和归档全部独立。读者版默认②，手动运行，不触发公众号或邮件。见[专科架构](../specialty/docs/ARCHITECTURE.md)。
+工作日 00:00、07:30 起各预采集、判断和核验一次，不写出版记忆。按专科日历 08:00 截稿，晨间预处理完成后只做规则编排。若晨间漏跑或前次生成失败则走完整流程。生成最多 3 次，空刊不交接。周末 08:00 后只采集和判断一次。专科调度不执行 general 的采集、评测、邮箱反馈或自动应用建议。
+
+`specialty/data/state/issues/日期.json` 指向已完成的正式归档。根目录校验完整标志、JSON 哈希与核验段落，依照 highlightIds 生成公众号图文、微信简报和反馈编号。草稿失败只重试投递，沿用每日 6 次上限。09:00 人工群发。Git 自动备份范围仍为根目录 data/ 和 daily-feed/，专科历史保留在本机。
 
 ## 这个系统做什么
 

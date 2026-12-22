@@ -20,6 +20,8 @@
 //   npm run models:compare [-- --preset kimi --limit 60]   打分模型对比（W5，D-005）
 //   npm run brief [-- --day 2026-10-26]                        给 ZL 的微信简报（纯文本）
 //   npm run feedback -- up 2 | down 5 --note 太水 | rescore 3 80 | missed <链接> | recent
+import { isSpecialty, production, runSpecialty, schedule } from "./lib/specialty.ts";
+import { specialtyStatus, specialtyTick } from "./ops/specialty.ts";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -130,9 +132,10 @@ function withLock(fn: () => Promise<void>): Promise<void> {
 }
 
 async function tick() {
-  const sel = loadSelection();
   const now = new Date();
   const day = bjDay(now);
+  if (isSpecialty(day)) return specialtyTick(now, gitSync);
+  const sel = loadSelection();
   const scheduled = sel.edition.weekdays.includes(weekday(day));
   const publishAt = bjAt(day, sel.edition.publishAt);
   if (scheduled && now >= publishAt && !editionExists(day)) {
@@ -209,7 +212,10 @@ async function emailIfEnabled(day: string) {
 }
 
 function status() {
-  const day = bjDay();
+  const day = opt("day") ?? bjDay();
+  if (isSpecialty(day)) return console.log(specialtyStatus(day));
+  const from = production().specialtyFrom;
+  if (from) console.log(`专科②自 ${from} 启用，首期 ${schedule(from).name}`);
   const index = readJson<JudgedIndex>(paths.state("judged.json"), {});
   const usage = todayUsage(day);
   const tickState = readJson<TickState>(paths.state("tick.json"), {});
@@ -241,6 +247,14 @@ async function main() {
       break;
     case "compose": {
       const day = opt("day") ?? bjDay();
+      if (isSpecialty(day)) {
+        if (flag("only")) throw new Error("专科日报不能绕过核验指定条目");
+        if (day > bjDay() || new Date() < bjAt(day, schedule(day).cutoff)) throw new Error("专科尚未截稿");
+        if (publishRow(day)?.status === "drafted") throw new Error("已有草稿，禁止覆盖交接版本");
+        await recordRun(cmd, () => withLock(() => runSpecialty(day, "compose")));
+        console.log(specialtyStatus(day));
+        break;
+      }
       // --only：ZL 指定条目出刊（W10）。低于写稿门槛的条目先补中文文案，再绕过范围/门槛/归并直接排版。
       const only = opt("only")?.split(",").map((s) => s.trim()).filter(Boolean);
       if (only?.length) {
@@ -257,6 +271,15 @@ async function main() {
     }
     case "daily": {
       const day = opt("day") ?? bjDay();
+      if (isSpecialty(day)) {
+        const { topic, cutoff } = schedule(day);
+        if (day > bjDay()) throw new Error("不能提前出未来期");
+        const mode = !topic ? "weekend" : new Date() < bjAt(day, cutoff) ? "prepare" : "daily";
+        if (publishRow(day)?.status === "drafted") throw new Error("已有草稿，禁止覆盖交接版本");
+        await recordRun(cmd, () => withLock(() => runSpecialty(day, mode)));
+        console.log(specialtyStatus(day));
+        break;
+      }
       await recordRun(cmd, () => withLock(async () => {
         await collectAndJudge();
         await step("compose", () => composeEdition(day));

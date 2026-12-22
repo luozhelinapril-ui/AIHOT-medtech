@@ -59,7 +59,11 @@ export function placement(candidate: Candidate, date: string, topic: string, con
   const caughtUp = received && !candidate.raw?.extra?.reconstruction && received === date
     && Date.parse(candidate.publishedAt!) < Date.parse(global.start);
   if (major && (inRange(candidate.publishedAt, global.start, global.end) || (index && inRange(index, global.start, global.end)) || caughtUp)) return "global";
-  if (!candidate.topicIds.includes(topic)) return;
+  if (!candidate.topicIds.includes(topic)) {
+    // 三段式也收当天通过双评的其他专科进展。旧稿不借此重入。
+    if (config.threePart && inRange(candidate.publishedAt, global.start, global.end)) return "global";
+    return;
+  }
   const early = new RegExp(report.frontierPattern, "i").test(candidate.title + " " + candidate.writing.titleZh)
     || new RegExp(report.preclinicalPattern, "i").test(candidate.summary);
   return early ? "frontier" : "specialty";

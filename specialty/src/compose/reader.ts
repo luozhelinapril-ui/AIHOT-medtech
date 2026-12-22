@@ -71,7 +71,7 @@ function detail(i: EditionItem) {
     ${market ? `<small>${market}${proof}</small>` : ""}</div>`;
 }
 
-function compact(i: EditionItem, first: boolean) {
+function compact(i: EditionItem, first: boolean, number = "") {
   const b = i.brief;
   const label = tagsFor(i).filter(t => !["事后补采", "周末", "晚到", "有更新"].includes(t) && !Object.values(statusLabels).includes(t));
   if (i.eventType === "trial_start" && statusLabels[i.registryStatus ?? ""] && !/招募|完成|停招/.test(b?.title ?? "")) {
@@ -80,7 +80,7 @@ function compact(i: EditionItem, first: boolean) {
   const flags = [i.reconstruction && "补采", i.late && "晚到", i.weekend && "周末"].filter(Boolean).join(" · ");
   return `<section class="story${first ? " lead" : ""}" data-item="${escape(i.itemId)}">
     <div class="kicker">${escape(label.join(" · "))}</div>
-    <h2>${balanced(b?.title ?? i.title)}</h2>${paragraphs(i).map(p => `<p>${balanced(p)}</p>`).join("")}
+    <h2>${number}${balanced(b?.title ?? i.title)}</h2>${paragraphs(i).map(p => `<p>${balanced(p)}</p>`).join("")}
     <div class="actions"><div>${credit(i)}${flags ? " · " + flags : ""}</div><details>
     <summary aria-label="展开或收起全文">详读</summary>
     <div class="copy"><small>${escape(tagsFor(i).join(" · "))}</small>${detail(i)}</div></details></div></section>`;
@@ -93,20 +93,33 @@ function list(name: string, rows: EditionItem[]) {
     ${credit(i)}${detail(i)}</details>`).join("")}</details>`;
 }
 
+function heading(e: Edition, item: EditionItem) {
+  if (e.layout !== "three-part") return "";
+  const section = e.sections.find(s => s.itemIds[0] === item.itemId);
+  if (!section) return "";
+  return section.id === "specialty" ? section.name + "｜" + e.topicName : section.name;
+}
+
 function issue(e: Edition) {
   const top = highlights(e);
-  const groups = restGroups(e);
+  const three = e.layout === "three-part";
+  const groups = three ? new Map<string, EditionItem[]>() : restGroups(e);
   const safety = groups.get("器械安全") ?? [];
   groups.delete("器械安全");
-  const count = e.items.length - top.length - safety.length;
+  const count = three ? 0 : e.items.length - top.length - safety.length;
+  const stats = three ? e.sections.filter(s => s.itemIds.length).map(s => escape(s.name) + " " + s.itemIds.length + " 条").join(" · ")
+    : `先读 ${top.length} 条　共 ${e.items.length} 条`;
   const day = escape(e.issueDate);
   const stamp = new Date(Date.parse(e.windowEnd) + 8 * 3600_000).toISOString().slice(11, 16);
   return `<article id="d${day}">
     <div class="date">${day} · ${dayName(e.issueDate)}${e.replay ? " · 历史回放" : ""}${health(e) ? " · " + health(e) : ""}</div>
-    <h1>${escape(e.topicName)}</h1>
-    ${top.length ? `<div class="stats">先读 ${top.length} 条　共 ${e.items.length} 条</div>` : "<p>本期暂无精选。</p>"}
+    <h1>${three ? "外科器械日报" : escape(e.topicName)}</h1>
+    ${top.length ? `<div class="stats">${stats}</div>` : "<p>本期暂无精选。</p>"}
     ${safety.length ? list("器械安全", safety) : ""}
-    ${top.map((i,k) => compact(i, !k)).join("")}
+    ${top.map((i,k) => {
+      const section = heading(e, i);
+      return (section ? `<h3>${escape(section)}</h3>` : "") + compact(i, !k, three ? String(k + 1).padStart(2, "0") + "｜" : "");
+    }).join("")}
     ${count ? `<h3>再读 ${count} 条</h3>${Array.from(groups, ([name, rows]) => list(name, rows)).join("")}` : ""}
     <footer>北京时间 ${stamp} 截稿。全球要闻回看 ${dayOfWeek(e.issueDate) === 1 ? "72" : "24"} 小时，专科回看 7 天。${e.replay ? "含事后补采，未按当时实际送达计时。" : ""}${health(e) ? health(e) + "。" : ""}</footer>
   </article>`;
@@ -175,10 +188,12 @@ function digest(e: Edition, links: boolean) {
   const plain = (value: string) => value.replace(/[\r\n]/g, " ");
   const format = (value: string) => links ? mdText(plain(value)) : plain(value);
   const date = e.issueDate.slice(5).replace("-", "/");
-  const lines = [`${date} ${dayName(e.issueDate)}｜${format(e.topicName)}`];
+  const lines = [`${date} ${dayName(e.issueDate)}｜${e.layout === "three-part" ? "外科器械日报" : format(e.topicName)}`];
   const top = highlights(e);
   if (!top.length) lines.push(e.briefCandidateIds?.length ? "本期暂无精选，短稿未通过核验。" : "本期暂无精选。");
   for (const [n, item] of top.entries()) {
+    const section = heading(e, item);
+    if (section) lines.push((links ? "## " : "") + format(section));
     const title = item.brief?.title ?? item.title;
     const review = item.brief?.review;
     const label = review ? String(n + 1).padStart(2, "0") + "｜" : "";

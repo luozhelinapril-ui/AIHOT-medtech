@@ -38,6 +38,16 @@ test("根目录调用 daily 与重跑只写 specialty，周末不出刊", async 
   const run = (date: string) => execFileSync(process.execPath,
     ["specialty/src/run.ts", "daily", "--date", date],
     { cwd: root, env: {}, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "pipe"] });
+  const prod = (args: string[]) => execFileSync(process.execPath, ["specialty/src/run.ts", ...args, "--date", "2026-12-22"],
+    { cwd: root, env: {}, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "pipe"] });
+  prod(["daily", "--prepare-only"]);
+  prod(["daily", "--prepare-only", "--three-part"]);
+  assert.throws(() => prod(["compose", "--three-part"]), /显式正式出刊/);
+  assert.throws(() => prod(["compose", "--production", "--three-part"]), /暂无通过核验/);
+  assert.throws(() => prod(["daily", "--production", "--three-part"]), /暂无通过核验/);
+  assert.throws(() => prod(["compose", "--production"]), /暂无通过核验/);
+  await assert.rejects(readdir(path.join(sub, "data/state/issues")), {code: "ENOENT"});
+  await assert.rejects(readdir(path.join(sub, "daily-feed/2026")), {code: "ENOENT"});
   const friday = run("2026-12-18");
   assert.match(friday, /周五/);
   assert.equal(run("2026-12-18"), friday);
@@ -48,4 +58,12 @@ test("根目录调用 daily 与重跑只写 specialty，周末不出刊", async 
   for (const issue of issues) await readFile(path.join(sub, "daily-feed/2026", issue, "complete.json"));
   await readFile(path.join(sub, "data/health/2026-12-19/latest.json"));
   for (const dir of isolated) assert.deepEqual(await readdir(path.join(root, dir)), []);
+});
+
+test("三段式样稿不允许写入正式出版记忆", async () => {
+  const { publishLive, buildEditions } = await import("../src/compose/index.ts");
+  const config = await loadConfig(true);
+  await assert.rejects(buildEditions({ week: "2026-12-21", config, source:"live", replay:false }), /单日归档/);
+  const result = { editions: [{ layout: "three-part" }] } as unknown as Awaited<ReturnType<typeof buildEditions>>;
+  await assert.rejects(publishLive(result,await loadConfig()), /禁止正式出版/);
 });

@@ -206,3 +206,25 @@ if (pos >= 0) {
   }
   console.log("主读、分组、来源、数字、跨期去重与历史可见性检查通过", summary.mobile);
 }
+
+// 三段式只做单期样稿，跨科使用日窗口，不把其他专科的七天旧稿捞回来。
+{
+  const { placement } = await import("../src/compose/daily.ts");
+  const { threePartSections } = await import("../src/compose/three-part.ts");
+  const rich = await loadConfig(true);
+  const cross = { title: "Registration", writing: { titleZh: "登记" }, summary: "", publishedAt: "2026-12-21T00:00:00Z", topicIds: ["orthopedics"],
+    structure: { eventType: "trial_start" } } as unknown as Candidate;
+  assert.equal(placement(cross, "2026-12-22", "general_uro_gyn", config), undefined);
+  assert.equal(placement(cross, "2026-12-22", "general_uro_gyn", rich), "global");
+  assert.equal(placement(cross, "2026-12-23", "cardio_interventional", rich), undefined);
+  assert.equal(placement(cross, "2026-12-22", "orthopedics", rich), "specialty");
+  const items: EditionItem[] = [
+    { ...sample("g","financing",""), placement:"global", score:80 },
+    { ...sample("d","research",""), placement:"specialty", score:74 },
+    { ...sample("f","trial_start",""), placement:"global", score:76 },
+    { ...sample("a","research",""), placement:"frontier", score:71 }
+  ];
+  assert.deepEqual(threePartSections(items,rich).map(s=>s.itemIds), [["g"],["d"],["f","a"]]);
+  const limited = { ...rich, threePart: { general:1, specialty:1, flash:1 } };
+  assert.deepEqual(threePartSections(items,limited).flatMap(s=>s.itemIds), ["g","d","f"]);
+}

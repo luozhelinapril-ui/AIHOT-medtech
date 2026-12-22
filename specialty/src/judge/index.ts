@@ -218,9 +218,10 @@ export async function runJudge(options: JudgeOptions): Promise<JudgeSummary> {
     for (const { topicId, label } of options.singleTopic ? topics.slice(0, 1) : topics) {
       const key = `${item.id}|${label}`;
       const prior = existing.get(key);
-      if (prior && prior.status === "judged" && !options.rejudge) continue;
       const source = config.sources.find((entry) => entry.id === item.sourceId) as SourceConfig | undefined;
       const pre = prefilter({ title: item.title, summary: item.summary, sourceType: source?.sourceType ?? "industry_media" });
+      const reopened = prior?.prefilter?.verdict === "BLOCK" && pre.verdict === "PASS";
+      if (prior?.status === "judged" && !options.rejudge && !reopened) continue;
       const sourceText = normalizeEvidence(`${item.title} ${item.summary ?? ""} ${item.body ?? ""}`);
       // 周五合刊前的眼科记录保留旧专题名，以命中同一输入的模型缓存。
       const topic = topicId === "ophthalmology" && !item.extra?.specialty && !/口腔|整形/.test(inferSpecialties(sourceText, item.topics ?? []).join())

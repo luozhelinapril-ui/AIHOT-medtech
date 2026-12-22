@@ -162,3 +162,142 @@ test("反馈：按编号记录，带标题快照；编号不存在时报错", ()
   assert.equal(rows.length, 3);
   assert.equal(rows[0].origin, "wechat");
 });
+
+test("专科切换按北京时间预处理、截稿、投递，重试不重编，简报与反馈使用同一顺序", async () => {
+  const { specialtyTick } = await import("../src/ops/specialty.ts");
+  const { isSpecialty, readSpecialty } = await import("../src/lib/specialty.ts");
+  const { brief } = await import("../src/publish/brief.ts");
+  const { sha256 } = await import("../src/lib/ids.ts");
+  const day = "2026-12-22";
+  const sub = join(root, "specialty");
+  cpSync(join(here, "specialty/config"), join(sub, "config"), { recursive: true });
+  assert.equal(isSpecialty("2026-12-21"), false);
+  assert.equal(isSpecialty(day), true);
+  const id = day + "__general_uro_gyn";
+  const dir = id + "__rev-abc";
+  const file = join(sub, "daily-feed/2026", dir, id + ".json");
+  const article = {
+    issueId: id, issueDate: day, topicName: "普外科", runMode: "live", replay: false, healthStatus: "degraded",
+    contentStatus: "ready", highlightIds: ["b", "a"], items: ["a", "b", "c"].map(itemId => ({
+      itemId, sourceName: "来源", url: "https://example.com/" + itemId, score: 80,
+      brief: { title: "标题" + itemId, mode: "judged", body: "第一段<第二段", review: { digest: "checked", paragraphs: ["第一段", "<第二段"] } }
+    }))
+  };
+  const modes: string[] = [];
+  const run = async (date: string, mode: string) => {
+    modes.push(mode);
+    if (mode !== "compose") return;
+    writeJson(file, article);
+    writeJson(join(sub, "daily-feed/2026", dir, "complete.json"), { issueId: id, hashes: { json: sha256(JSON.stringify(article, null, 2)) } });
+    writeJson(join(sub, "data/state/issues", date + ".json"), { dir, issueId: id });
+  };
+  const tick = (t: string) => {
+    const now = new Date(t + ":00+08:00");
+    return specialtyTick(now, () => {}, run, () => now);
+  };
+  writeJson(paths.dailyFeed(day, "json"), { ...edition, day });
+  await assert.rejects(publishDraft(day, { dryRun: true }), /交接/);
+  await tick(day + "T00:20");
+  await tick(day + "T06:40");
+  await tick(day + "T07:55");
+  assert(!publishRow(day));
+  failDraft = 40164;
+  await assert.rejects(tick(day + "T08:01"), /40164/);
+  failDraft = null;
+  await tick(day + "T08:31");
+  await tick(day + "T09:01");
+  assert.equal(publishRow(day)?.attempts, 2);
+  assert.equal(publishRow(day)?.status, "drafted");
+  assert.deepEqual(modes, ["prepare", "prepare", "compose"]);
+  const html = readFileSync(join(root, "daily-feed/wechat", day + ".html"), "utf8");
+  assert.match(html, /01｜标题b.*&lt;第二段.*02｜标题a/s);
+  assert(!html.includes("标题c"));
+  assert.match(brief(day), /已放进草稿箱.*\[1\] 标题b/s);
+  assert.equal(recordFeedback({ action: "up", day, n: 1 }).itemId, "b");
+  writeJson(file, { ...article, replay: true });
+  assert.throws(() => readSpecialty(day), /完整性/);
+  await tick("2026-12-26T08:01");
+  await tick("2026-12-26T10:01");
+  assert.deepEqual(modes.slice(3), ["weekend"]);
+  assert.equal(brief("2026-12-26"), "");
+});
+
+test("未预处理则跑完整专科流程，空刊到上限不投 general", async () => {
+  const { specialtyTick } = await import("../src/ops/specialty.ts");
+  const { production } = await import("../src/lib/specialty.ts");
+  const day = "2026-12-23";
+  const modes: string[] = [];
+  const tick = () => specialtyTick(new Date(day + "T08:30:00+08:00"), () => {}, async (_, mode) => {
+    modes.push(mode);
+    throw new Error("暂无精选");
+  });
+  for (let i = 0; i < production().maxGenerationAttempts; i++) await assert.rejects(tick(), /暂无精选/);
+  await tick();
+  assert.deepEqual(modes, Array(production().maxGenerationAttempts).fill("daily"));
+  assert(!publishRow(day));
+});
+
+test("三段式按北京期次切换，三栏与反馈同序，缺栏不补位，错误交接不投递", async () => {
+  const { usesThreePart, readSpecialty } = await import("../src/lib/specialty.ts");
+  const { brief } = await import("../src/publish/brief.ts");
+  const { sha256 } = await import("../src/lib/ids.ts");
+  const day = "2026-12-24";
+  assert.equal(usesThreePart("2026-12-22"), false);
+  assert.equal(usesThreePart("2026-12-23"), true);
+  const issueId = day + "__neuro";
+  const sub = join(root, "specialty");
+  const dir = join(sub, "daily-feed/2026", issueId);
+  const ed = {
+    issueId, issueDate: day, topicName: "当日专科", runMode: "live", replay: false, healthStatus: "complete",
+    contentStatus: "ready", layout: "three-part", highlightIds: ["b", "a", "c", "d"],
+    sections: [
+      { id: "general", name: "综合动态", itemIds: ["b"] },
+      { id: "specialty", name: "专科信息", itemIds: ["a", "c"] },
+      { id: "flash", name: "快讯", itemIds: ["d"] }
+    ], flash: [{ itemId: "d" }],
+    items: ["a", "b", "c", "d", "x"].map(itemId => ({
+      itemId, sourceName: "来源", url: "https://example.com/" + itemId, score: 80,
+      brief: { title: "标题" + itemId, mode: "judged", body: "核验正文", review: { digest: "checked", paragraphs: ["核验正文"] } }
+    }))
+  };
+  function save(article: object) {
+    writeJson(join(sub, "data/state/issues", day + ".json"), { dir: issueId, issueId });
+    writeJson(join(dir, issueId + ".json"), article);
+    writeJson(join(dir, "complete.json"), { issueId, hashes: { json: sha256(JSON.stringify(article, null, 2)) } });
+  }
+  save({ ...ed, layout: undefined });
+  await assert.rejects(publishDraft(day, { dryRun: true }), /栏目/);
+  save({ ...ed, highlightIds: ["b", "c", "a", "d"] });
+  assert.throws(() => readSpecialty(day), /栏目/);
+  save({ ...ed, flash: [] });
+  assert.throws(() => readSpecialty(day), /栏目/);
+  save({ ...ed, flash: [], highlightIds: ["b", "a", "c"], sections: [...ed.sections.slice(0, 2), { ...ed.sections[2], itemIds: [] }] });
+  assert.doesNotMatch(brief(day), /快讯|标题d/);
+  save(ed);
+  await publishDraft(day, { dryRun: true });
+  const html = readFileSync(join(root, "daily-feed/wechat", day + ".html"), "utf8");
+  assert.match(html, /综合动态 1 条 · 专科信息 2 条 · 快讯 1 条/);
+  assert.match(html, /综合动态<\/h2>.*01｜标题b.*专科信息｜当日专科<\/h2>.*02｜标题a.*03｜标题c.*快讯<\/h2>.*04｜标题d.*\[4\] https:\/\/example.com\/d/s);
+  assert.doesNotMatch(html, /标题x/);
+  assert.match(brief(day), /综合动态\n\[1\] 标题b\n\n专科信息｜当日专科\n\[2\] 标题a\n\[3\] 标题c\n\n快讯\n\[4\] 标题d/);
+  assert.equal(recordFeedback({ action: "up", day, n: 4 }).itemId, "d");
+  assert(!publishRow(day));
+});
+
+test("正式流程在预处理、截稿编排和漏跑补生成时使用同一期次版式", async () => {
+  const { runSpecialty } = await import("../src/lib/specialty.ts");
+  const src = join(root, "specialty/src");
+  mkdirSync(src, { recursive: true });
+  writeFileSync(join(src, "run.ts"), 'import { writeFileSync } from "node:fs"; writeFileSync("args.json", JSON.stringify(process.argv.slice(2)));');
+  for (const [date, mode, flags] of [
+    ["2026-12-22", "compose", ["--production"]],
+    ["2026-12-23", "prepare", ["--prepare-only", "--three-part"]],
+    ["2026-12-23", "compose", ["--production", "--three-part"]],
+    ["2026-12-23", "daily", ["--production", "--three-part"]],
+    ["2026-12-26", "weekend", []]
+  ] as const) {
+    await runSpecialty(date, mode);
+    const args = JSON.parse(readFileSync(join(root, "specialty/args.json"), "utf8"));
+    assert.deepEqual(args, [mode === "compose" ? "compose" : "daily", "--date", date, "--json", ...flags]);
+  }
+});

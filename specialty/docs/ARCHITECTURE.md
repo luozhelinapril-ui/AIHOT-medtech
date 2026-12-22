@@ -1,5 +1,8 @@
 Reality version: W14 专科 v2.6 | Last verified: 2026-12-20 by Codex
 
+北京时间 2026-12-23 起，根目录 tick 按综合动态、当日专科和快讯编排，08:00 截稿。公众号概览框以小字展示工作日专科排班。下文保留旧版独立运行说明。
+
+
 当前实现入口是 `src/run.ts`，按阶段拆在 `src/collect/`、`src/enrich/`、`src/judge/`、`src/group/`、
 `src/compose/`、`src/replay/`（由 compose 的 replay 模式承担）、`src/terms/`、`src/probe/`、`src/faults/`。
 下文的相对路径以 `specialty/` 为起点。根目录命令读取根目录的 `.env`。可回放本地已有的早期 pilot 数据。当前在线模型请求统一经过 `src/judge/model.ts` 的缓存和预算检查。

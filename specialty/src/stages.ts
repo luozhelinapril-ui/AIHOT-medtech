@@ -1,7 +1,7 @@
 // 后续阶段的命令分发：enrich / judge / compose / replay / probe / faults / terms。
 import path from "node:path";
 import { readdir } from "node:fs/promises";
-import { appendJsonl } from "./lib/fsx.ts";
+import { appendJsonl, writeJsonAtomic } from "./lib/fsx.ts";
 import { loadConfig } from "./lib/config.ts";
 import { runEnrich } from "./enrich/index.ts";
 import { judgeBriefs } from "./judge/briefs.ts";
@@ -30,6 +30,14 @@ const requireOption = (option: (name: string) => string | undefined, name: strin
 };
 
 export async function runStage(command: string, args: StageArgs): Promise<void> {
+  if (args.flag("--three-part")) {
+    const preview = command === "judge" && args.flag("--briefs-only") && !args.flag("--production");
+    const prepare = command === "daily" && args.flag("--prepare-only");
+    const publish = (command === "daily" || command === "compose") && args.flag("--production");
+    if (!args.option("--date") || args.flag("--replay") || !(preview || prepare || publish)) {
+      throw new Error("三段式只允许指定日期的样稿核验、预处理或显式正式出刊");
+    }
+  }
   if (command === "enrich") {
     const from = args.option("--from") ?? addDays(beijingDate(), -7);
     const to = args.option("--to") ?? beijingDate();
@@ -46,7 +54,7 @@ export async function runStage(command: string, args: StageArgs): Promise<void> 
     const week = date ? addDays(date, dow === 6 ? 2 : 1 - dow) : requireOption(args.option, "--week");
     if (dayOfWeek(week) !== 1 || (args.option("--week") && args.option("--week") !== week)) throw new Error("需指定相应的周一");
     if (weekend && command === "compose") throw new Error("周末仅采集和判断，周一补录");
-    const config = await loadConfig();
+    const config = await loadConfig(args.flag("--three-part"));
     const replay = args.flag("--replay");
     const text = command === "daily" ? !weekend && !args.flag("--json") : command === "compose" && args.flag("--text");
     const progress = command === "daily" && !weekend ? console.error : console.log;
@@ -54,6 +62,10 @@ export async function runStage(command: string, args: StageArgs): Promise<void> 
     if (source !== "live" && source !== "pilot") throw new Error("无效输入源");
     if (!replay && source === "pilot") throw new Error("历史快照仅可回放");
     if (command === "daily" && (replay || args.flag("--offline"))) throw new Error("daily 会执行采集，请使用 judge --offline 或 replay 离线回放");
+    const prepare = args.flag("--prepare-only");
+    const production = args.flag("--production");
+    if (prepare && command !== "daily") throw new Error("预处理仅用于 daily");
+    if (production && (!date || replay || source !== "live" || prepare || command === "judge")) throw new Error("正式出刊需要单日 live 输入");
     const startedAt = new Date().toISOString();
     const log = async (status: string, payload: Record<string, unknown>) => {
       if (!replay && command !== "judge") await appendJsonl(path.join("data", "state", "runs", week + ".jsonl"),
@@ -82,15 +94,21 @@ export async function runStage(command: string, args: StageArgs): Promise<void> 
           progress(JSON.stringify({ briefs }));
         }
         if (summary) progress(JSON.stringify(summary, null, 2));
-        if (weekend || command === "judge") {
+        if (weekend || command === "judge" || prepare) {
           await log("collected", { summary });
           return;
         }
       }
-      const result = await buildEditions({ week, config, issueDate: date, source, replay });
+      const result = await buildEditions({ week, config, issueDate: date, source, replay, production });
+      if (production && (result.editions.length !== 1 || !result.editions[0].highlightIds?.length)) {
+        throw new Error("专科日报暂无通过核验的精选，未写入出版记忆");
+      }
       const dirs = replay ? [await publishReplay(result, config, week)] : await publishLive(result, config);
-      const output = { runId: result.runId, inputHash: result.inputHash, source, editions: result.editions.map((edition) => ({ issueId: edition.issueId, body: edition.items.length, highlights: edition.highlightIds?.length, flash: edition.flash.length, contentStatus: edition.contentStatus, healthStatus: edition.healthStatus })), dirs };
+      const output = { runId: result.runId, inputHash: result.inputHash, source, editions: result.editions.map((edition) => ({ issueId: edition.issueId, body: edition.layout === "three-part" ? edition.highlightIds!.length - edition.flash.length : edition.items.length, highlights: edition.highlightIds?.length, flash: edition.flash.length, contentStatus: edition.contentStatus, healthStatus: edition.healthStatus })), dirs };
       await log("generated", output);
+      // 只在整期归档和出版记忆均提交后交接，重试沿用同一修订。
+      if (production) await writeJsonAtomic(path.join("data", "state", "issues", date + ".json"),
+        { dir: path.basename(dirs[0]), issueId: result.editions[0].issueId });
       if (text) process.stdout.write(readerText(result.editions));
       else console.log(JSON.stringify(output, null, 2));
     } catch (error) {
@@ -113,7 +131,7 @@ export async function runStage(command: string, args: StageArgs): Promise<void> 
     const result = await buildEditions({ week, config, source: effective, replay: true, snapshot });
     const dir = await publishReplay(result, config, week);
     if (args.flag("--text")) process.stdout.write(readerText(result.editions));
-    else console.log(JSON.stringify({ runId: result.runId, inputHash: result.inputHash, source: effective, dir, editions: result.editions.map((edition) => ({ issueId: edition.issueId, body: edition.items.length, highlights: edition.highlightIds?.length, contentStatus: edition.contentStatus, healthStatus: edition.healthStatus })) }, null, 2));
+    else console.log(JSON.stringify({ runId: result.runId, inputHash: result.inputHash, source: effective, dir, editions: result.editions.map((edition) => ({ issueId: edition.issueId, body: edition.layout === "three-part" ? edition.highlightIds!.length - edition.flash.length : edition.items.length, highlights: edition.highlightIds?.length, contentStatus: edition.contentStatus, healthStatus: edition.healthStatus })) }, null, 2));
     return;
   }
   if (command === "probe-coverage") {

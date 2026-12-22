@@ -1,6 +1,10 @@
-Reality version: W14 | Last verified: 2026-12-20 by Codex
+Reality version: W19 | Last verified: 2026-12-22 by Codex
 
 # 变更记录
+
+## W15–W19 工作日三段式日报
+
+生产排期接入专科预处理、核验、公众号草稿和反馈。自 12 月 23 日起分为综合动态、专科信息和快讯，开篇显示工作日专科排班。预筛可识别 FDA 英文全称。主要改动位于 config/production.json、专科判断与编排、根目录调度及公众号渲染。回归检查使用 npm test 和 npm run specialty:check。运行数据由部署环境保存。
 
 ## W14.1 定时器修复（2026-12-20）
 

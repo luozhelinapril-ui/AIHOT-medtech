@@ -21,7 +21,8 @@ export function prefilter(input: { title: string; summary?: string; sourceType: 
     return { verdict: "BLOCK", reason: "人事、股东分派或无关消费与管理信息" };
   }
   const device = DEVICE_WORDS.test(text);
-  const drug = DRUG_ONLY.test(text);
+  // 机构全称中的 Drug 不代表报道涉及药品。保留其余原文中的药物信号。
+  const drug = DRUG_ONLY.test(text.replace(/\bfood\s+(?:and|&)\s+drug\s+administration\b/gi, "FDA"));
   if (drug && !device) return { verdict: "BLOCK", reason: "纯药物/生物制品，无器械或手术技术信号" };
   if (LAB_ONLY.test(input.title) && !device) return { verdict: "BLOCK", reason: "检验与测序，缺少外科或器械应用" };
   if (input.sourceType === "clinical_trial_registry" && !device) return { verdict: "BLOCK", reason: "注册试验未出现器械信号" };

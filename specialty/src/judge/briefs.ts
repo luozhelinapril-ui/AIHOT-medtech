@@ -30,7 +30,7 @@ export async function judgeBriefs(week: string, result: BuildResult, config: Loa
   for (const edition of result.editions) {
     const items = new Map(edition.items.map(item => [item.itemId, item]));
     const ids = edition.briefCandidateIds ?? edition.highlightIds ?? [];
-    for (const id of new Set(ids.slice(0, limits.maxHighlights))) {
+    for (const id of new Set(edition.layout === "three-part" ? ids : ids.slice(0, limits.maxHighlights))) {
       const item = items.get(id);
       if (!item) continue;
       if (limits.depth ? result.verifiedIds?.has(id) : item.brief?.mode === "judged" && item.brief.promptHash === promptHash) {

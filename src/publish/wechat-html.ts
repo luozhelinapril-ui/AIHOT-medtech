@@ -120,3 +120,27 @@ ${a.content}
 <p style="margin-top:30px;font-size:12px;color:#aaa;">摘要（分享卡片显示）：${esc(a.digest)}</p>
 </div></body></html>\n`;
 }
+
+/** 专科日报只排版已核验的标题和段落。编号与手机精选、反馈一致。 */
+export function buildSpecialtyArticle(issue: import("../lib/specialty.ts").SpecialtyIssue, style: WechatStyle): WechatArticle {
+  const overview = esc(issue.overview || issue.topic + " · 精选 " + issue.stories.length + " 条");
+  const days = issue.rotation?.map(day => `<span style="display:inline-block;margin-right:10px;">${esc(day)}</span>`).join("");
+  const rotation = days ? `<p style="margin:5px 0 0;font-size:12px;line-height:1.6;color:#66757c;font-weight:normal;">${days}</p>` : "";
+  const parts = [`<section style="${S.wrap}"><section style="${S.lede}">${overview}${rotation}</section>`];
+  const refs: string[] = [];
+  for (const s of issue.stories) {
+    if (s.heading) parts.push(`<h2 style="${S.h2}">${esc(s.heading)}</h2>`);
+    const extra = s.primary && s.primary.url !== s.url ? s.primary : undefined;
+    const credit = [s.reconstruction && "补采", s.late && "晚到", s.source, extra?.label].filter(Boolean).join(" · ");
+    parts.push(`<h3 style="${S.h3}">${String(s.n).padStart(2, "0")}｜${esc(s.titleZh)}</h3>`,
+      ...s.paragraphs.map(p => `<p style="${s.section === "flash" ? S.flash : S.p}">${esc(p)}</p>`),
+      `<p style="${S.src}">[${s.n}] ${esc(credit)}</p>`);
+    refs.push(`<p style="${S.ref}">[${s.n}] ${esc(s.url)}${extra ? "<br/>" + esc(extra.label + " " + extra.url) : ""}</p>`);
+  }
+  if (issue.health !== "complete") parts.push(`<p style="${S.foot}">信源覆盖不完整</p>`);
+  parts.push(`<section style="${S.refs}">原文链接${refs.join("")}</section></section>`);
+  const content = parts.join("");
+  if (content.length > LIMITS.content) throw new Error("专科正文超过公众号限制");
+  return { title: cut("外科器械日报｜" + cnMonthDay(issue.day), LIMITS.title), author: cut(style.author, LIMITS.author),
+    digest: cut((issue.overview || issue.topic) + "｜" + issue.stories[0].titleZh, LIMITS.digest), content };
+}

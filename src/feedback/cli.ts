@@ -11,6 +11,7 @@ import { paths } from "../lib/paths.ts";
 import { addDays } from "../lib/time.ts";
 import { shortHash } from "../lib/ids.ts";
 import type { FeedbackEvent, Item, Judgment } from "../lib/types.ts";
+import { isSpecialty, readSpecialty } from "../lib/specialty.ts";
 import { readEdition } from "../publish/index.ts";
 
 export function entriesOf(ed: Edition): Entry[] {
@@ -59,9 +60,9 @@ export function recordFeedback(input: FeedbackInput, now = new Date()): Feedback
     };
   } else {
     if (!input.n) throw new Error("需要条目编号（日报里的 [n]）");
-    const ed = readEdition(day);
-    const e = entriesOf(ed).find((x) => x.n === input.n);
-    if (!e) throw new Error(`第 ${day} 期没有编号 [${input.n}]（本期编号：${entriesOf(ed).map((x) => x.n).join("、")}）`);
+    const entries = isSpecialty(day) ? readSpecialty(day).stories : entriesOf(readEdition(day));
+    const e = entries.find((x) => x.n === input.n);
+    if (!e) throw new Error(`第 ${day} 期没有编号 [${input.n}]（本期编号：${entries.map((x) => x.n).join("、")}）`);
     if (action === "rescore" && (input.score === undefined || !(input.score >= 0 && input.score <= 100))) throw new Error("改分需要 0–100 的分数");
     ev = {
       ...base, eventId: shortHash(`${ts}|${action}|${e.itemId}`), itemId: e.itemId, url: e.url,

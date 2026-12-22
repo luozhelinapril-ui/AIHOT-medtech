@@ -266,6 +266,7 @@ export interface EditionItem {
 }
 
 export interface Edition {
+  layout?: "three-part";
   issueId: string;
   issueDate: string;
   topicId: string;

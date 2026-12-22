@@ -53,6 +53,11 @@ assert.equal(inferItemEventType({ title: "Device X", sourceId: "fda-510k", sourc
 for (const title of ["Implant maker appoints CEO", "Device group announces dividend", "Blood-based cancer test", "Consumer cosmetics"]) {
   assert.equal(prefilter({ title, sourceType: "company_source" }).verdict, "BLOCK", title);
 }
+const financing = { title: "Elucid upsizes Series D funding round to $80M", sourceType: "industry_media" as const };
+const agency = "Food and Drug Administration";
+assert.equal(prefilter({ ...financing, summary: `The company secured additional investment after the ${agency} cleared its coronary software platform, FFR-IQ.` }).verdict, "PASS");
+assert.equal(prefilter({ ...financing, summary: `The ${agency} approved a new drug.` }).verdict, "BLOCK");
+assert.equal(prefilter({ ...financing, summary: "The Food & Drug Administration reviewed an antibody." }).verdict, "BLOCK");
 for (const [text, region] of [
   ["中国企业的眼科植入物获美国 FDA 许可", "美国"], ["Chinese device gets CE mark", "欧洲"],
   ["Device startup earns 510(k) clearance", "美国"], ["Device launch in Japan", "日本"],
